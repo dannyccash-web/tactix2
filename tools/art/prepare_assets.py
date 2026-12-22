@@ -1,4 +1,5 @@
-"""Turns the raw Tactix visual assets into game-ready files. Run from the folder holding A/ (see README)."""
+"""Turns the raw Tactix visual assets into game-ready files. Run from the folder holding A/ (see README).
+Soldiers, portraits, unit tiles and the start screen are now made by prepare_soldiers.py; run that one last."""
 import cv2,numpy as np,os,sys
 OUT=sys.argv[1]; A='A/'; HR='../assets_in/'
 os.makedirs(OUT,exist_ok=True)

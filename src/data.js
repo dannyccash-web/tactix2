@@ -33,3 +33,6 @@ export const ENEMY_SQUADS = [
   { units: ['elite', 'sniper', 'sniper'], meds: 1 },
 ];
 export const FIRST_SQUAD = 0; // the opening match always uses the balanced squad
+
+// The overhead tactical view is switched off for now. Set to true to bring back its button, keys and help text.
+export const TACTICAL = false;
