@@ -1,5 +1,5 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
-import { UNITS, MOVE_POOL, MED_PACK } from './data.js';
+import { UNITS, MED_PACK, DEF_PENALTY, MIN_HIT } from './data.js';
 import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js';
 
 export const idx = (c, r) => c + r * COLS;
@@ -42,23 +42,20 @@ export function lineOfSight(c1, r1, c2, r2) {
   });
 }
 
-// Chance that d10 + atk beats d10 + def. Ties miss.
-export function hitChance(atk, def) {
-  let n = 0;
-  for (let a = 1; a <= 10; a++) for (let d = 1; d <= 10; d++) if (a + atk > d + def) n++;
-  return n / 100;
-}
+// % chance to hit at a distance. Adjacent never misses; after that the shooter's aim and the target's Defense count.
+export const hitChance = (type, d, def = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.min(100, 100 - UNITS[type].drop * (d - 1) - DEF_PENALTY * def)));
+export const damageAt = (type, d) => UNITS[type].dmg.find(([max]) => d <= max)[1];
 
 let uid = 0;
-const makeUnit = (type, side, [col, row], n) => ({
-  id: `${side}-${++uid}`, n, type, side, ...stats(type), maxHp: UNITS[type].hp,
-  col, row, used: 0, attacked: false,
-});
-const stats = t => { const { name, speed, range, atk, def, dmg, hp, shots } = UNITS[t]; return { name, speed, range, atk, def, dmg, hp, shots }; };
-
+const makeUnit = (type, side, [col, row], n) => {
+  const { name, speed, def, hp, shots } = UNITS[type];
+  return { id: `${side}-${++uid}`, n, type, side, name, speed, def, hp, maxHp: hp, shots, col, row };
+};
+// Turns alternate: player's 1st soldier, enemy's 1st, player's 2nd, enemy's 2nd... Each side works down its own
+// roster, skips the fallen, and starts again from the top.
 export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, rng = Math.random }) {
-  return {
-    turn: 1, side: 'player', phase: 'move', pool: MOVE_POOL, winner: null, rng,
+  const s = {
+    side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
     meds: { player: meds, enemy: enemyMeds },
     units: [
       ...player.map((t, i) => makeUnit(t, 'player', SPAWNS.player[i], i + 1)),
@@ -66,11 +63,25 @@ export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, rng = Mat
     ],
     tally: { shots: 0, hits: 0, kills: 0, lost: 0, damage: 0 },
   };
+  s.active = s.units[0]; s.last.player = 1;
+  return s;
+}
+const after = (s, side, n) => { const l = alive(s, side); return l.find(u => u.n > n) || l[0]; };
+// The next `count` soldiers to act, starting with the active one.
+export function queue(s, count = 7) {
+  const out = [s.active], last = { ...s.last }; let side = s.side;
+  while (out.length < count) { side = other(side); const u = after(s, side, last[side]); if (!u) break; last[side] = u.n; out.push(u); }
+  return out;
+}
+export function endTurn(s) {
+  if (s.over) return null;
+  s.side = other(s.side); s.active = after(s, s.side, s.last[s.side]); s.last[s.side] = s.active.n; s.used = 0; s.acted = false; s.quiet++; // quiet = soldier turns since anyone fired
+  return s.active;
 }
 export const alive = (s, side) => s.units.filter(u => u.hp > 0 && (!side || u.side === side));
 export const unitAt = (s, c, r) => s.units.find(u => u.hp > 0 && u.col === c && u.row === r);
 export const other = side => (side === 'player' ? 'enemy' : 'player');
-export const stepsLeft = (s, u) => Math.max(0, Math.min(u.speed - u.used, s.pool));
+export const stepsLeft = (s, u) => (u === s.active && !s.over ? Math.max(0, u.speed - s.used) : 0);
 
 // Map of tile index -> { d, prev } for every tile the unit can reach.
 export function reachable(s, u, max = stepsLeft(s, u)) {
@@ -95,45 +106,37 @@ export function pathTo(s, u, c, r) {
   return p;
 }
 export function move(s, u, c, r) {
-  if (s.phase !== 'move' || u.side !== s.side || u.hp <= 0) return null;
+  if (u !== s.active || s.over) return null;
   const p = pathTo(s, u, c, r);
   if (!p) return null;
-  u.used += p.length; s.pool -= p.length; u.col = c; u.row = r;
+  s.used += p.length; u.col = c; u.row = r;
   return p;
 }
 
-export function targetStatus(u, t) {
-  const d = distance(u.col, u.row, t.col, t.row), range = d <= u.range, sight = lineOfSight(u.col, u.row, t.col, t.row);
-  return { d, range, sight, ok: range && sight };
+export function shot(u, t, c = u.col, r = u.row) {
+  const d = distance(c, r, t.col, t.row);
+  return { d, sight: lineOfSight(c, r, t.col, t.row), hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d) };
 }
-export const targets = (s, u) => alive(s, other(u.side)).filter(t => targetStatus(u, t).ok);
-export const canAttack = (s, u) => s.phase === 'attack' && u.side === s.side && u.hp > 0 && !u.attacked;
+export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => lineOfSight(c, r, t.col, t.row));
+export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
 export function attack(s, u, t) {
-  if (!canAttack(s, u) || t.hp <= 0 || t.side === u.side || !targetStatus(u, t).ok) return null;
-  const d10 = () => 1 + Math.floor(s.rng() * 10);
-  const a = d10(), d = d10(), hit = a + u.atk > d + t.def;
-  u.attacked = true;
-  const dealt = hit ? Math.min(t.hp, u.dmg) : 0;
+  const q = shot(u, t);
+  if (!canAct(s, u) || t.hp <= 0 || t.side === u.side || !q.sight) return null;
+  const roll = 1 + Math.floor(s.rng() * 100), hit = roll <= q.hit;
+  s.acted = true; s.quiet = 0;
+  const dealt = hit ? Math.min(t.hp, q.dmg) : 0;
   t.hp -= dealt;
   const killed = t.hp <= 0;
   if (u.side === 'player') {
     s.tally.shots++; if (hit) s.tally.hits++; if (killed) s.tally.kills++; s.tally.damage += dealt;
   } else if (killed) s.tally.lost++;
-  if (!alive(s, t.side).length) { s.winner = u.side; s.phase = 'over'; }
-  return { a, d, atk: u.atk, def: t.def, hit, dealt, killed };
+  if (!alive(s, t.side).length) { s.winner = u.side; s.over = true; }
+  return { roll, chance: q.hit, d: q.d, hit, dealt, killed };
 }
-export const canHeal = (s, u) => s.phase !== 'over' && s.meds[u.side] > 0 && u.side === s.side && u.hp > 0 && u.hp < u.maxHp;
+export const canHeal = (s, u) => canAct(s, u) && s.meds[u.side] > 0 && u.hp < u.maxHp;
 export function heal(s, u) {
   if (!canHeal(s, u)) return 0;
-  const b = u.hp; u.hp = Math.min(u.maxHp, u.hp + MED_PACK.heal); s.meds[u.side]--;
+  const b = u.hp; u.hp = Math.min(u.maxHp, u.hp + MED_PACK.heal); s.meds[u.side]--; s.acted = true;
   return u.hp - b;
-}
-export function toAttackPhase(s) { if (s.phase === 'move') s.phase = 'attack'; }
-export function endTurn(s) {
-  if (s.phase === 'over') return;
-  s.side = other(s.side);
-  if (s.side === 'player') s.turn++;
-  s.phase = 'move'; s.pool = MOVE_POOL;
-  for (const u of alive(s, s.side)) { u.used = 0; u.attacked = false; }
 }

@@ -1,12 +1,15 @@
 // All game balance lives here. Values carried over from Tactix 2 (v1).
 export const SQUAD_BUDGET = 15;
 export const POWERUP_CAP = 5;
-export const MOVE_POOL = 10;
+export const DEF_PENALTY = 4;   // each point of the target's Defense takes this many % off a ranged shot
+export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 
+// drop: % of accuracy lost for every hex past the first. An adjacent target is always hit.
+// dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away.
 export const UNITS = {
-  infantry: { id: 'infantry', name: 'INFANTRY', plural: 'INFANTRY', cost: 2, speed: 5, range: 2, atk: 1, def: 1, dmg: 2, hp: 5, shots: 7 },
-  sniper:   { id: 'sniper',   name: 'SNIPER',   plural: 'SNIPER',   cost: 4, speed: 3, range: 5, atk: 3, def: 0, dmg: 3, hp: 4, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    plural: 'ELITE',    cost: 6, speed: 6, range: 3, atk: 5, def: 2, dmg: 4, hp: 6, shots: 1 },
+  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 4, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
+  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 5, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 6, def: 2, hp: 6, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
 };
 export const UNIT_ORDER = ['infantry', 'sniper', 'elite'];
 

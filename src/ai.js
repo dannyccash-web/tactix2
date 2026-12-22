@@ -1,54 +1,42 @@
-// Enemy decisions. Uses only information and moves the player also has.
-import { alive, at, idx, reachable, distance, lineOfSight, hitChance, targets, stepsLeft, neighbors, passable, other } from './rules.js';
+// Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
+// Uses only information and moves the player also has.
+import { UNITS } from './data.js';
+import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct } from './rules.js';
 
-const worth = (u, t) => {
-  const p = hitChance(u.atk, t.def), dmg = Math.min(u.dmg, t.hp);
-  return p * (dmg + (u.dmg >= t.hp ? 3 + t.maxHp * .3 : 0));
-};
-// Walking distance from every tile to a unit, ignoring other units.
-function field(c, r) {
+const worth = (u, t, c, r) => { const q = shot(u, t, c, r); return q.sight ? q.hit / 100 * (Math.min(q.dmg, t.hp) + (q.dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0)) : 0; };
+const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(u, t, c, r)));
+// expected damage the other side could deal to u on this tile without moving
+const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
+function field(c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
-  for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) {
-    const i = idx(a, b);
-    if (!d.has(i) && passable(a, b)) { d.set(i, d.get(q[h]) + 1); q.push(i); }
-  }
+  for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
   return d;
 }
-export function planHeal(s) {
-  if (!s.meds[s.side]) return null;
-  return alive(s, s.side).filter(u => u.hp <= u.maxHp / 2).sort((a, b) => a.hp - b.hp)[0] || null;
+// how good a tile is to finish on: out of danger, but heading for this soldier's best range
+function standing(s, u) {
+  const nerve = Math.max(0, .9 - Math.max(0, s.quiet - 4) * .09); // the longer it stays quiet, the bolder they get
+  const f = alive(s, other(u.side)).map(t => field(t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
+  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, Math.min(...f.map(m => m.get(i) ?? 99)) - best) * (u.type === 'sniper' ? .25 : .55)); return memo.get(i); };
 }
-export function moveOrder(s) {
-  const foes = alive(s, other(s.side));
-  const near = u => Math.min(...foes.map(f => distance(u.col, u.row, f.col, f.row) - u.range));
-  return alive(s, s.side).sort((a, b) => near(a) - near(b));
-}
-// Best tile for a unit, or null to stay put. `remaining` = squadmates still to move.
-export function planMove(s, u, remaining = 1) {
-  const foes = alive(s, other(u.side));
-  if (!foes.length) return null;
-  const fields = foes.map(f => field(f.col, f.row));
-  const score = (c, r, d) => {
-    let best = 0, risk = 0, near = 99;
-    foes.forEach((f, k) => {
-      const dist = distance(c, r, f.col, f.row), sight = lineOfSight(c, r, f.col, f.row);
-      if (sight && dist <= u.range) best = Math.max(best, worth(u, f));
-      if (sight && dist <= f.range) risk += hitChance(f.atk, u.def) * f.dmg / foes.length;
-      near = Math.min(near, fields[k].get(idx(c, r)) ?? 99);
-    });
-    return best * 3 - risk * 1.1 - (best ? 0 : Math.max(0, near - u.range + 1) * .9) - d * .05;
-  };
-  const max = stepsLeft(s, u), share = Math.ceil(s.pool / Math.max(1, remaining)) + 1;
-  let pick = null, top = score(u.col, u.row, 0);
-  for (const [i, { d }] of reachable(s, u, max)) {
-    const [c, r] = at(i);
-    const opens = foes.some(f => distance(c, r, f.col, f.row) <= u.range && lineOfSight(c, r, f.col, f.row));
-    if (d > share && !opens) continue; // leave movement for the rest of the squad
-    const v = score(c, r, d);
+const options = (s, u) => [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])];
+const same = (u, c, r) => u.col === c && u.row === r;
+
+export const planHeal = (s, u) => canHeal(s, u) && u.maxHp - u.hp >= 3 && bestShot(s, u, u.col, u.row) < 2.2;
+// First leg: the tile to act from, looking ahead to where the rest of the movement could take us.
+export function planApproach(s, u) {
+  const stand = standing(s, u), all = options(s, u), left = stepsLeft(s, u); let pick = null, top = -1e9;
+  for (const [c, r, d] of all) {
+    const rest = left - d; let after = stand(c, r);
+    if (rest > 0) { const seen = new Set([idx(c, r)]); let ring = [[c, r]]; for (let k = 0; k < rest; k++) { const n = []; for (const p of ring) for (const [a, b] of neighbors(...p)) { const i = idx(a, b); if (seen.has(i) || !passable(a, b) || (unitAt(s, a, b) && !same(u, a, b))) continue; seen.add(i); n.push([a, b]); after = Math.max(after, stand(a, b)); } ring = n; } }
+    const v = (canAct(s, u) ? bestShot(s, u, c, r) * 2.2 : 0) + after - d * .02;
     if (v > top + 1e-6) { top = v; pick = [c, r]; }
   }
-  return pick;
+  return pick && !same(u, ...pick) ? pick : null;
 }
-export function planAttack(s, u) {
-  return targets(s, u).sort((a, b) => worth(u, b) - worth(u, a))[0] || null;
+export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).sort((a, b) => worth(u, b) - worth(u, a))[0] || null : null);
+// Second leg: with the action spent, use what movement is left to get somewhere better.
+export function planRetreat(s, u) {
+  const stand = standing(s, u); let pick = null, top = stand(u.col, u.row) + .15;
+  for (const [c, r, d] of options(s, u)) { const v = stand(c, r) - d * .02; if (v > top) { top = v; pick = [c, r]; } }
+  return pick && !same(u, ...pick) ? pick : null;
 }

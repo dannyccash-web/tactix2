@@ -27,8 +27,8 @@ export function modal(title, body, { w = 720, onclose, actions = [], cls = '' } 
 }
 // ---- saved settings and record
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }; const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 50, invert: false, quality: 'high', motion: true, briefed: false });
-export const record = load('tactix2.v2.record', { played: 0, wins: 0, losses: 0, shots: 0, hits: 0, kills: 0, lost: 0, best: 0, streak: 0 });
+export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 50, invert: false, quality: 'high', motion: true, briefed2: false });
+export const record = load('tactix2.v2.record', { played: 0, wins: 0, losses: 0, shots: 0, hits: 0, kills: 0, lost: 0, streak: 0, topStreak: 0 });
 export const store = () => { save('tactix2.v2.settings', settings); save('tactix2.v2.record', record); };
 export const applyAudio = () => { A.volume('music', settings.music / 100); A.volume('sfx', settings.sfx / 100); };
 export function settingsBody(onChange = () => {}) {
@@ -38,8 +38,8 @@ export function settingsBody(onChange = () => {}) {
   return [range('MUSIC', 'music'), range('EFFECTS', 'sfx'), range('LOOK SENSITIVITY', 'sens'), seg('INVERT LOOK', 'invert', [[false, 'OFF'], [true, 'ON']]), seg('GRAPHICS', 'quality', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']]), seg('CAMERA SHAKE', 'motion', [[true, 'ON'], [false, 'OFF']])];
 }
 export const rulesBody = () => h('div', { class: 'rules', html: `
-<section><h3>YOUR TURN</h3><p><b>Move, then attack.</b> Your whole squad shares 10 movement points each turn, and no soldier can go further than their speed. When you start the attack phase, movement is over.</p></section>
-<section><h3>COMBAT</h3><p>Each soldier attacks once per turn. Roll d10 + Attack against d10 + the target's Defense. Higher total hits. <b>Ties miss.</b></p><p>You need the target in range and in sight. Every obstacle on the board blocks sight. Soldiers don't.</p></section>
-<section><h3>MED PACK</h3><p>Restores 3 HP to the soldier you're controlling, at any point in your turn.</p></section>
+<section><h3>TURNS</h3><p><b>One soldier at a time, alternating sides.</b> Your first soldier goes, then the enemy's first, then your second, and so on down each roster.</p><p>On a soldier's turn, move up to their speed and take <b>one action</b>: attack or use a med pack. Do it in any order. You can move, shoot, then move again.</p></section>
+<section><h3>COMBAT</h3><p>Any enemy in your line of sight can be attacked. Obstacles block sight. Soldiers don't.</p><p><b>An adjacent target is always hit.</b> Beyond that, the chance drops with distance: slowly for Snipers, faster for Infantry, fastest for Elites. Each point of the target's Defense takes off another 4%.</p><p>Elites do the most damage up close. Snipers do the most from far away. Aim at any soldier to see their stats and your odds.</p></section>
+<section><h3>MED PACK</h3><p>Restores 3 HP to the soldier whose turn it is.</p></section>
 <section><h3>WIN</h3><p>Eliminate the enemy squad.</p></section>
-<section class="keys"><h3>CONTROLS</h3><dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a hex / fire</dd><dt>W A S D</dt><dd>Step one hex</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>Q / E</dt><dd>Switch soldier</dd><dt>R</dt><dd>Next target</dd><dt>H</dt><dd>Use a med pack</dd><dt>Tab</dt><dd>Tactical view</dd><dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>Next phase / end turn</dd><dt>Esc</dt><dd>Free the cursor, then pause</dd></dl></section>` });
+<section class="keys"><h3>CONTROLS</h3><dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a hex / fire</dd><dt>W A S D</dt><dd>Step one hex</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>R</dt><dd>Aim at the next enemy in sight</dd><dt>H</dt><dd>Use a med pack</dd><dt>Tab</dt><dd>Tactical view</dd><dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>End this soldier's turn</dd><dt>Esc</dt><dd>Free the cursor, then pause</dd></dl></section>` });
