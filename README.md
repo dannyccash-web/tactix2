@@ -3,7 +3,7 @@
 Turn-based squad combat seen through your soldiers' eyes. Version 2, first playable: Azure squad, Melee, one level (Sector A-3).
 
 ## Play
-Open `index.html` in Chrome, Edge, Firefox or Safari. Everything is inside that one file, so no server or internet is needed.
+Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
 
 ## Change it
 | To change | Edit |

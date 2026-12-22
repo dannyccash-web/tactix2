@@ -2,7 +2,7 @@ import * as menus from './menus.js'; import { prepare, Battle } from './battle.j
 for (const w of [500, 600, 700]) { const f = new FontFace('Rajdhani', `url(${url('rajdhani-latin-' + w + '-normal')})`, { weight: String(w) }); document.fonts.add(f); f.load(); }
 const fit = () => document.documentElement.style.setProperty('--s', Math.min(innerWidth / 1672, innerHeight / 941)); addEventListener('resize', fit); fit(); applyAudio();
 const cv = document.getElementById('gl'); let squad;
-const toStart = () => { cv.style.visibility = 'hidden'; document.body.classList.remove('play'); A.music('score'); menus.start(toMode); }, toMode = () => menus.mode(toStart, toTeam), toTeam = () => menus.team(toMode, toSquad), toSquad = () => { cv.style.visibility = 'hidden'; A.music('score'); menus.squad(toTeam, s => { squad = s; play(); }); };
+const toStart = () => { cv.style.visibility = 'hidden'; document.body.classList.remove('play'); A.music('Theme'); menus.start(toMode); }, toMode = () => menus.mode(toStart, toTeam), toTeam = () => menus.team(toMode, toSquad), toSquad = () => { cv.style.visibility = 'hidden'; A.music('Theme'); menus.squad(toTeam, s => { squad = s; play(); }); };
 async function play() {
   menus.clear(); A.unlock(); const st = h('span', {}, 'LOADING'), l = h('div', { class: 'load' }, h('div', { class: 'in' }, h('b', {}, 'SECTOR A-3'), h('i', {}), st)); $ui().append(l); await new Promise(r => setTimeout(r, 60));
   try { await prepare(cv, t => { st.textContent = t; }); } catch (e) { console.error(e); l.remove(); toStart(); modal('GRAPHICS UNAVAILABLE', h('p', {}, 'This level needs WebGL 2. Turn on hardware acceleration in your browser settings, or try a current version of Chrome, Edge, Firefox or Safari.'), { w: 640, actions: [['OK']] }); return; }

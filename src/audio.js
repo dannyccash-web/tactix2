@@ -1,5 +1,5 @@
-// Interface and weapon sounds are Danny's own files (assets/snd_*.mp3). Music, ricochet and death come from
-// Tactix v1. Footsteps, wind, impacts and the other small cues are synthesised here.
+// Interface and weapon sounds are Danny's own files (assets/snd_*.mp3). So is the music, streamed from
+// assets/Tactix_Theme.mp3 (menus, results) and assets/Tactix_Battle.mp3 (matches). Ricochet and death come from Tactix v1. Footsteps, wind, impacts and the other small cues are synthesised here.
 import { bytes } from './assets.js';
 // at = seconds of near-silence to skip at the start of the file, so the sound lands on the click or muzzle flash
 const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 } };
@@ -12,13 +12,19 @@ function init() {
   for (const n of ['snd_select', 'snd_click', 'snd_sniper', 'snd_assault_rifle', 'snd_pistol', 'sfx_ricochet', 'sfx_death']) ctx.decodeAudioData(bytes(n)).then(b => buf[n.slice(4)] = b).catch(e => console.error('sound', n, e));
 }
 init(); // decoded up front so the very first click is heard
-export function unlock() { if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); if (!live) { live = true; if (name) music(name, true); } }
+export function unlock() { if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); live = true; if (track?.paused && !held) start(track); }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock, true);
-export function volume(k, v) { vol[k] = v; if (k === 'sfx' && sfx) { ui.gain.value = v; if (!held) sfx.gain.value = v; } if (k === 'music' && track) track.volume = v * .55; }
-export function music(n, force) { if (n === name && !force) return; name = n; if (track) { track.pause(); track = null; } if (!n || !ctx || !live) return; const a = new Audio(URL.createObjectURL(new Blob([bytes('music_' + n)], { type: 'audio/mpeg' }))); a.loop = n === 'score'; a.volume = vol.music * .55; a.play().catch(() => {}); track = a; }
-export function duck(v) { if (track) track.volume = vol.music * .55 * v; }
+export function volume(k, v) { vol[k] = v; if (k === 'sfx' && sfx) { ui.gain.value = v; if (!held) sfx.gain.value = v; } if (k === 'music' && track) fade(track, 1, 0); }
+// Music: one looping track at a time, cross-faded. Browsers may hold it until the first click or key press.
+const LEVEL = { Theme: .55, Battle: .36 };
+const start = a => a.play().catch(() => {});
+function fade(a, to, sec, done) { clearInterval(a.fader); const from = a.mix ?? 0, t0 = performance.now(), set = () => { const k = sec ? Math.min(1, (performance.now() - t0) / 1000 / sec) : 1; a.mix = from + (to - from) * k; a.volume = a.mix * vol.music * LEVEL[a.id]; if (k === 1) { clearInterval(a.fader); done?.(); } }; a.fader = setInterval(set, 40); set(); }
+export function music(n) {
+  if (n === name) return; name = n; const old = track; track = null; if (old) fade(old, 0, .7, () => { old.pause(); old.removeAttribute('src'); old.load(); });
+  if (!n) return; const a = track = new Audio(`assets/Tactix_${n}.mp3`); a.id = n; a.loop = true; a.preload = 'auto'; a.onerror = () => console.error('music', n); fade(a, 1, .7); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
+}
 let held = false; // paused: the battle goes quiet, menu buttons don't
-export function pause(p) { if (!ctx) return; held = p; sfx.gain.value = p ? 0 : vol.sfx; if (p) track?.pause(); else track?.play().catch(() => {}); }
+export function pause(p) { if (!ctx) return; held = p; sfx.gain.value = p ? 0 : vol.sfx; if (p) track?.pause(); else if (track) start(track); }
 const out = (g, pan = 0) => { const n = ctx.createGain(); n.gain.value = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; n.connect(p); p.connect(sfx); } else n.connect(sfx); return n; };
 function hiss(t, dur, f0, f1, g, type = 'lowpass', q = .8, pan) { const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const e = out(0, pan); e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f); f.connect(e); s.start(t, Math.random()); s.stop(t + dur); }
 function tone(t, dur, f0, f1, g, type = 'sine', pan) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur); const e = out(0, pan); e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(g, t + .004); e.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(e); o.start(t); o.stop(t + dur); }
