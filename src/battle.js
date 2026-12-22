@@ -28,7 +28,7 @@ export class Battle {
   tween(d, fn) { return new Promise(ok => this.tw.push({ t: 0, d: Math.max(.001, d), fn, ok })); } wait(d) { return this.tween(d, () => {}); }
   async intro() { A.music('Battle'); A.ambience(true); this.hud.banner('SECTOR A-3', 'ELIMINATE THE ENEMY SQUAD'); await this.wait(1.5); this.tac = false; await this.wait(1.1); if (!settings.briefed2) { settings.briefed2 = true; store(); await this.briefing(); } this.startTurn(); }
   briefing() { return new Promise(ok => { this.paused = true; modal('FIELD BRIEFING', rulesBody(), { w: 1040, actions: [['DEPLOY', null, true]], onclose: () => { this.paused = false; ok(); } }); }); }
-  get fx() { return G.fx; }
+  get fx() { return G.fx; } get lens() { return G.lens; }
   get me() { return this.by.get(this.sel); }
   mine() { return R.alive(this.s, 'player'); }
   faceFoe(x) { const f = R.alive(this.s, R.other(x.unit.side)).map(u => tilePos(u.col, u.row)).sort((a, b) => a.distanceTo(x.pos) - b.distanceTo(x.pos))[0]; if (f) x.face(f); }
