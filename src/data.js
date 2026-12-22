@@ -4,9 +4,9 @@ export const POWERUP_CAP = 5;
 export const MOVE_POOL = 10;
 
 export const UNITS = {
-  infantry: { id: 'infantry', name: 'INFANTRY', plural: 'INFANTRY', cost: 2, speed: 5, range: 2, atk: 1, def: 1, dmg: 2, hp: 5, shots: 3 },
+  infantry: { id: 'infantry', name: 'INFANTRY', plural: 'INFANTRY', cost: 2, speed: 5, range: 2, atk: 1, def: 1, dmg: 2, hp: 5, shots: 7 },
   sniper:   { id: 'sniper',   name: 'SNIPER',   plural: 'SNIPER',   cost: 4, speed: 3, range: 5, atk: 3, def: 0, dmg: 3, hp: 4, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    plural: 'ELITE',    cost: 6, speed: 6, range: 3, atk: 5, def: 2, dmg: 4, hp: 6, shots: 4 },
+  elite:    { id: 'elite',    name: 'ELITE',    plural: 'ELITE',    cost: 6, speed: 6, range: 3, atk: 5, def: 2, dmg: 4, hp: 6, shots: 1 },
 };
 export const UNIT_ORDER = ['infantry', 'sniper', 'elite'];
 

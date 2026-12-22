@@ -95,20 +95,8 @@ for n,(x0,x1),boxes in (('azure',(32,346),[(48,790,232,838)]),('vermillion',(362
     t=cv2.inpaint(t,mk,5,cv2.INPAINT_TELEA); w('team_'+n,t[676:846,x0:x1],90)
 sq=cv2.imread(A+'game screens/tactix_squad_screen.png')
 for n,(y0,y1) in (('infantry',(214,337)),('sniper',(357,481)),('elite',(500,625)),('med',(671,782))): w('unit_'+n,sq[y0:y1,38:313],92)
-# ---- squad hangar without the painted Elite
-im=cv2.imread(A+'backgrounds/build_squad_background.png').astype(np.float32); H,W=im.shape[:2]
-P=[(20,780,900),(110,758,940),(150,684,970),(330,684,1040),(450,684,1050),(520,680,1035),(700,594,1040),(780,588,1045),(905,664,1016)]; ys=[p[0] for p in P]
-mk=np.zeros((H,W),np.float32)
-for y in range(16,908): mk[y,int(np.interp(y,ys,[p[1] for p in P])):int(np.interp(y,ys,[p[2] for p in P]))]=1
-src=im.copy(); src[:,560:1080]=im[:,1040:1560][:, ::-1]*.0+0
-wall=im[:, 1040:1240]; patch=np.hstack([wall[:,::-1],wall,wall[:,::-1]])[:,:520].copy(); patch[:700]*=.82
-patch[430:700]=patch[400:430].mean(0,keepdims=True)*np.linspace(1,1.25,270)[:,None,None]
-patch[700:]=im[700:,1040:1560]; patch[660:745]=cv2.GaussianBlur(patch,(0,0),7)[660:745]
-src[:,560:1080]=patch; k=cv2.GaussianBlur(mk,(0,0),7)[...,None]; w('bg_squad_clean',im*(1-k)+src*k,90)
-# ---- logo with the II built from the logo's own I
+# ---- supplied Tactix logo, trimmed to its edges
 L=cv2.imread(A+'logos/tactix_logo.png',-1); a=L[...,3]>40; ys=np.where(a.any(1))[0]; xs=np.where(a.any(0))[0]; c=L[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]
-I=c[:300,1346:1446]; o=np.zeros((372,2150,4),np.uint8); o[:,:1868]=c; o[:300,1925:2025]=I; o[:300,2045:2145]=I; w('logo',o,92)
-lt=o[:344].copy(); lt[308:,300:]=0; al=np.clip(lt[...,3].astype(np.float32),0,255); fl=np.dstack([np.full(al.shape,214.),np.full(al.shape,226.),np.full(al.shape,232.),al])
-w('wordmark',cv2.resize(fl[:,:1868],None,fx=.3,fy=.3,interpolation=cv2.INTER_AREA),92)
+o=c.copy(); w('logo',o,92)
 for n in('azure','vermillion'):
     L=cv2.imread(A+f'logos/{n}_team_logo.png',-1); a=L[...,3]>40; ys=np.where(a.any(1))[0]; xs=np.where(a.any(0))[0]; c=L[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]; w('logo_'+n,cv2.resize(c,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA),92)

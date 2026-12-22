@@ -7,9 +7,9 @@ export function frame(w, hh, { cuts = [0, 0, 0, 0], pts, stroke = 'rgba(200,214,
   const [a, b, c, d] = cuts, i = sw / 2; pts ||= [[a + i, i], [w - b - i, i], [w - i, b + i], [w - i, hh - c - i], [w - c - i, hh - i], [d + i, hh - i], [i, hh - d - i], [i, a + i]];
   return h('span', { class: 'fr', html: `<svg width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}" style="overflow:visible;${glow ? `filter:drop-shadow(0 0 7px ${glow})` : ''}"><polygon points="${pts.map(p => p.join()).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/></svg>` });
 }
-export function button(label, o, on) { const { x, y, w, hh = 60, cls = '', disabled, ...f } = o; return h('button', { class: 'btn ' + cls, style: x == null ? { position: 'relative', width: w + 'px', height: hh + 'px' } : at(x, y, w, hh), disabled, type: 'button', onclick: e => { A.unlock(); A.play('click'); on(e); }, onmouseenter: () => A.play('hover') }, frame(w, hh, f), h('span', { class: 'lb' }, label)); }
+export function button(label, o, on) { const { x, y, w, hh = 60, cls = '', disabled, snd = 'click', ...f } = o; return h('button', { class: 'btn ' + cls, style: x == null ? { position: 'relative', width: w + 'px', height: hh + 'px' } : at(x, y, w, hh), disabled, type: 'button', onclick: e => { if (snd) A.play(snd); on(e); }, onmouseenter: () => A.play('hover') }, frame(w, hh, f), h('span', { class: 'lb' }, label)); }
 export const img = (n, style, cls) => h('img', { src: url(n), style, class: cls, alt: '', draggable: 'false' });
-export const wordmark = (x, y, w, c = '#35e6ee') => h('div', { class: 'wm', style: at(x, y) }, img('wordmark', { width: w + 'px' }), h('i', { style: { background: c } }), h('i', { style: { background: c } }));
+export const wordmark = (x, y, w) => h('div', { class: 'wm', style: at(x, y) }, img('logo', { width: w + 'px' }));
 const S = (d, o = '') => `<svg viewBox="0 0 32 32" ${o}>${d}</svg>`;
 export const ICON = {
   infantry: S('<path fill="currentColor" fill-rule="evenodd" d="M16 2c6.500 0 10.500 4 10.500 10l-.8 7-3.700 3.500-.8 5.500-3 2h-4.400l-3-2-.8-5.500L6.300 19l-.8-7C5.500 6 9.500 2 16 2ZM8.500 14l1 4 4.300 1.200.6-2.700Zm15 0-5.900 2.500.6 2.700 4.300-1.200ZM16 19l-1.300 3.500h2.600ZM12.500 24.500v3h1.500v-3Zm2.800 0v3h1.500v-3Zm2.800 0v3h1.500v-3Z"/>'),
@@ -21,7 +21,7 @@ export const ICON = {
 };
 export const icon = (n, s = 28, c) => h('span', { class: 'ic', style: { width: s + 'px', height: s + 'px', color: c }, html: ICON[n] });
 export function modal(title, body, { w = 720, onclose, actions = [], cls = '' } = {}) {
-  const close = () => { m.remove(); removeEventListener('keydown', key, true); onclose?.(); }; const key = e => { if (e.key !== 'Escape' || [...document.querySelectorAll('.modal')].pop() !== m) return; e.stopImmediatePropagation(); e.preventDefault(); close(); };
+  const close = () => { m.remove(); removeEventListener('keydown', key, true); onclose?.(); }; const key = e => { if (e.key !== 'Escape' || [...document.querySelectorAll('.modal')].pop() !== m) return; e.stopImmediatePropagation(); e.preventDefault(); A.play('click'); close(); };
   const m = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet', style: { width: w + 'px' } }, h('h2', {}, title), h('div', { class: 'body' }, body), h('div', { class: 'acts' }, ...actions.map(([l, f, p]) => button(l, { w: 210, hh: 56, cuts: [12, 0, 12, 0], cls: p ? 'pri' : '', stroke: p ? '#35e6ee' : undefined, fill: p ? '#35e6ee' : undefined }, () => { if (f?.() !== false) close(); })))));
   addEventListener('keydown', key, true); $ui().append(m); m.querySelector('button')?.focus({ preventScroll: true }); m.close = close; return m;
 }
@@ -34,7 +34,7 @@ export const applyAudio = () => { A.volume('music', settings.music / 100); A.vol
 export function settingsBody(onChange = () => {}) {
   const ch = (k, v) => { settings[k] = v; store(); applyAudio(); onChange(k); };
   const range = (l, k) => { const o = h('output', {}, String(settings[k])); return h('label', { class: 'set' }, h('span', {}, l), h('input', { type: 'range', min: 0, max: 100, value: settings[k], oninput: e => { o.textContent = e.target.value; ch(k, +e.target.value); } }), o); };
-  const seg = (l, k, opts) => { const box = h('div', { class: 'seg', role: 'group', 'aria-label': l }); opts.forEach(([v, t]) => box.append(h('button', { type: 'button', 'aria-pressed': String(settings[k] === v), onclick: e => { [...box.children].forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); A.play('click'); ch(k, v); } }, t))); return h('div', { class: 'set' }, h('span', {}, l), box); };
+  const seg = (l, k, opts) => { const box = h('div', { class: 'seg', role: 'group', 'aria-label': l }); opts.forEach(([v, t]) => box.append(h('button', { type: 'button', 'aria-pressed': String(settings[k] === v), onclick: e => { [...box.children].forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); A.play('select'); ch(k, v); } }, t))); return h('div', { class: 'set' }, h('span', {}, l), box); };
   return [range('MUSIC', 'music'), range('EFFECTS', 'sfx'), range('LOOK SENSITIVITY', 'sens'), seg('INVERT LOOK', 'invert', [[false, 'OFF'], [true, 'ON']]), seg('GRAPHICS', 'quality', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']]), seg('CAMERA SHAKE', 'motion', [[true, 'ON'], [false, 'OFF']])];
 }
 export const rulesBody = () => h('div', { class: 'rules', html: `

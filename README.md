@@ -1,4 +1,4 @@
-# Tactix II
+# Tactix
 
 Turn-based squad combat seen through your soldiers' eyes. Version 2, first playable: Azure squad, Melee, one level (Sector A-3).
 
