@@ -65,7 +65,7 @@ def tile(t):
     return t*(1-k)+s*k
 for r,row in enumerate(names):
     for c,n in enumerate(row):
-        if n in('rebar','cracked','hardware','tire'): continue
+        if n in('rebar','cracked','hardware','tire','vehicle'): continue
         t=at[Y[r][0]+3:Y[r][1]-3,X[c][0]+3:X[c][1]-3].astype(np.float32)
         if n in seam: t=tile(t)
         sz=1024 if n in('pave','rubble','wall') else 512

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texture, image } from './assets.js';
 import { COLS, ROWS, PROPS } from './level.js';
 import { idx } from './rules.js';
+import { suvBody, suvDark, ENGINE, engineSmoke } from './suv.js';
 
 export const HEX = 1.5, STEP_X = HEX * 1.5, STEP_Z = HEX * Math.sqrt(3);
 const OX = (COLS - 1) * STEP_X / 2, OZ = (ROWS - .5) * STEP_Z / 2;
@@ -30,7 +31,7 @@ export async function buildWorld(renderer) {
   std('steel', 'tx_steel', 'nm_steel', { metalness: .45, roughness: .55, envMapIntensity: 1.1, color: new THREE.Color(1.5, 1.5, 1.5) }); std('corr', 'tx_corrugated', 'nm_corrugated', { metalness: .35, roughness: .6, envMapIntensity: .9, color: new THREE.Color(1.4, 1.4, 1.4) });
   std('corrBlue', 'tx_corrugated', 'nm_corrugated', { metalness: .3, roughness: .6, color: new THREE.Color(.95, 1.22, 1.45) }); std('corrRed', 'tx_corrugated', 'nm_corrugated', { metalness: .3, roughness: .6, color: new THREE.Color(1.9, .72, .56) });
   std('crate', 'tx_crate', 'nm_crate', { metalness: .3, roughness: .5, envMapIntensity: 1, color: new THREE.Color(1.5, 1.5, 1.45) }); std('barrier', 'tx_barrier', 'nm_barrier', {}); std('hazard', 'tx_hazard', null, { roughness: .7 });
-  std('rust', 'tx_rust', null, { metalness: .3, roughness: .8 }); std('vehicle', 'tx_vehicle', null, { metalness: .3, roughness: .65 }); std('glass', 'tx_glass', null, { metalness: .2, roughness: .18, envMapIntensity: 1.6, color: '#6d7780' });
+  std('rust', 'tx_rust', null, { metalness: .3, roughness: .8 }); std('suv', 'tx_suv', 'nm_suv', { metalness: .12, roughness: .82, envMapIntensity: .7, color: new THREE.Color(1.75, 1.72, 1.7), alphaTest: .5, side: THREE.DoubleSide, normalScale: new THREE.Vector2(.8, .8) }); std('glass', 'tx_glass', null, { metalness: .2, roughness: .18, envMapIntensity: 1.6, color: '#6d7780' });
   std('rubble', 'tx_rubble', 'nm_rubble', { color: '#b4b8bb' }); std('grate', 'tx_grating', null, { metalness: .6, roughness: .5 }); std('dark', null, null, { color: '#0c0f12', roughness: .8 });
   M.warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb56b').multiplyScalar(4.2) }); M.red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3420').multiplyScalar(4) });
 
@@ -61,7 +62,7 @@ export async function buildWorld(renderer) {
   }
 
   // ---- cover on the board. Every obstacle is taller than a soldier, because every obstacle blocks sight.
-  const foot = [];
+  const foot = [], engines = [];
   for (const pr of PROPS) {
     const pts = pr.hexes.map(h => tilePos(...h)), c = pts.reduce((a, b) => a.clone().add(b)).divideScalar(pts.length), dir = pts[1] ? pts[1].clone().sub(pts[0]) : new THREE.Vector3(0, 0, 1);
     const ry = Math.atan2(dir.x, dir.z) + (pr.mirrored ? Math.PI : 0), P = mat4(c.x, 0, c.z, ry), far = pr.mirrored; pts.forEach(p => foot.push(p));
@@ -75,10 +76,7 @@ export async function buildWorld(renderer) {
     if (pr.type === 'crates') { crate(P, 0, 0, -.55, 0, 2.1, 1.05, 1); crate(P, .05, 0, .55, 0, 2, 1.05, 1); crate(P, 0, 1.05, -.1, .14, 1.7, .95, 1.15); crate(P, .1, 2, 0, -.25, 1, .5, .7); }
     if (pr.type === 'pillar') { const g = new THREE.BoxGeometry(1.45, 3.1, 1.45, 5, 9, 5).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y > 1.1) y -= Math.abs(Math.sin(x * 5 + z * 3) * .55 + Math.cos(z * 7) * .25) * (y - 1.1) * .9; const j = Math.sin(x * 11 + y * 4) * Math.cos(z * 9 + y * 3) * .05 * (y > .4 ? 2 : 1); p.setXYZ(i, x * (1 + j), y, z * (1 + j)); const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); u.setXY(i, (nx > .5 ? z : x) / 2.2, (ny > .5 ? z : y) / 2.2); } g.computeVertexNormals(); put(P, 'pale', g, 0, 1.55, 0);
       put(P, 'block', box(1.9, .5, 1.9, 1.4), 0, .25, 0); for (let i = 0; i < 9; i++) put(P, 'rust', new THREE.CylinderGeometry(.022, .022, rnd(.7, 1.3), 5), rnd(-.5, .5), 3.1, rnd(-.5, .5), 0, rnd(-.35, .35), rnd(-.35, .35)); rubble(c.x, c.z, 22, 1.35, .3); }
-    if (pr.type === 'truck') { const s = new THREE.Shape([[-2.25, .5], [-2.3, 1.0], [-2.2, 1.18], [-1.95, 2.02], [.45, 2.06], [1.05, 1.3], [2.15, 1.16], [2.3, .95], [2.3, .5]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: 1.7, bevelEnabled: true, bevelSize: .07, bevelThickness: .1, bevelSegments: 2 }); g.translate(0, 0, -.85); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.7, u.getY(i) / 1.7);
-      const Q = P.clone().multiply(mat4(0, -.12, 0, Math.PI / 2 + .1, 0, .03)); put(Q, 'vehicle', g, 0, 0, 0);
-      for (const z of [-1, 1]) { put(Q, 'dark', box(.95, .52, .04), -1.22, 1.62, z * .965); put(Q, 'dark', box(.8, .52, .04), -.12, 1.62, z * .965); put(Q, 'rust', box(3.4, .12, .16, 1), 0, .5, z * .95); for (const x of [-1.4, 1.4]) { put(Q, 'dark', new THREE.CylinderGeometry(.52, .52, .1, 20), x, .56, z * .93, 0, Math.PI / 2); const flat = x > 0 && z > 0; put(Q, 'dark', new THREE.TorusGeometry(.33, .15, 8, 18), x, flat ? .36 : .44, z * .98); put(Q, 'rust', new THREE.CylinderGeometry(.2, .2, .22, 10), x, flat ? .36 : .44, z * .98, 0, Math.PI / 2); } }
-      put(Q, 'dark', box(.04, .55, 1.5), .78, 1.66, 0, 0, 0, .67); put(Q, 'dark', box(.05, .55, 1.45), -2.17, 1.58, 0, 0, 0, -.28); put(Q, 'dark', box(.05, .22, 1.3), 2.38, .98, 0); put(Q, 'steel', box(.16, .18, 1.9, 1), 2.42, .62, 0); put(Q, 'steel', box(1.7, .06, 1.3, 1), -.8, 2.2, 0); rubble(c.x, c.z + 1.3, 9, 1.5, .16); }
+    if (pr.type === 'truck') { const Q = P.clone().multiply(mat4(0, -.03, 0, Math.PI / 2 + .1, 0, .018)); put(Q, 'suv', suvBody(), 0, 0, 0); for (const g of suvDark()) put(Q, 'dark', g, 0, 0, 0); engines.push(ENGINE.clone().applyMatrix4(Q)); rubble(c.x, c.z + 1.3, 9, 1.5, .16); }
   }
 
   // ---- compound around the board
@@ -158,6 +156,8 @@ void main(){vec3 n=normalize(d);vec2 p=n.xz/(max(n.y,0.)+.22);float a=fbm(p*1.1+
   scene.add(new THREE.HemisphereLight('#b4c4d4', '#57504a', 2.0));
   const sun = new THREE.DirectionalLight('#dbe7f5', 2.5); sun.position.set(17, 26, -21); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 24, bottom: -24, near: 5, far: 75 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = 4; scene.add(sun);
   for (const [x, y, z, i] of [[-WX + 2, 3.4, -9, 26], [WX - 2, 3.4, 9, 26], [-9, 3.6, -WZ + 2, 24], [9, 3.6, WZ - 2, 24], [6, 3.6, -WZ + 2, 24], [-6, 3.6, WZ - 2, 24]]) { const l = new THREE.PointLight('#ffae66', i, 13, 1.8); l.position.set(x, y, z); scene.add(l); }
+
+  for (const e of engines) scene.add(engineSmoke(e, U, scene.fog));
 
   // ---- drifting ash
   const N = 700, ap = new Float32Array(N * 3); for (let i = 0; i < N; i++) { ap[i * 3] = rnd(-24, 24); ap[i * 3 + 1] = rnd(0, 9); ap[i * 3 + 2] = rnd(-19, 19); }
