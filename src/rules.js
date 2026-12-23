@@ -114,9 +114,10 @@ export function attack(s, u, t) {
   if (!alive(s, t.side).length) { s.winner = u.side; s.over = true; }
   return { roll, chance: q.hit, d: q.d, hit, dealt, killed };
 }
-export const canHeal = (s, u) => canAct(s, u) && s.meds[u.side] > 0 && u.hp < u.maxHp;
+// Power-ups don't use the turn's action: use them before or after attacking, as many as you have.
+export const canHeal = (s, u) => u === s.active && !s.over && s.meds[u.side] > 0 && u.hp < u.maxHp;
 export function heal(s, u) {
   if (!canHeal(s, u)) return 0;
-  const b = u.hp; u.hp = Math.min(u.maxHp, u.hp + MED_PACK.heal); s.meds[u.side]--; s.acted = true;
+  const b = u.hp; u.hp = Math.min(u.maxHp, u.hp + MED_PACK.heal); s.meds[u.side]--;
   return u.hp - b;
 }

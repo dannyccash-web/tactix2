@@ -1,6 +1,6 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
-import { UNITS } from './data.js';
+import { UNITS, MED_PACK } from './data.js';
 import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct } from './rules.js';
 
 const worth = (s, u, t, c, r) => { const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * (Math.min(q.dmg, t.hp) + (q.dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0)) : 0; };
@@ -21,7 +21,7 @@ function standing(s, u) {
 const options = (s, u) => [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])];
 const same = (u, c, r) => u.col === c && u.row === r;
 
-export const planHeal = (s, u) => canHeal(s, u) && u.maxHp - u.hp >= 3 && bestShot(s, u, u.col, u.row) < 2.2;
+export const planHeal = (s, u) => canHeal(s, u) && u.maxHp - u.hp >= MED_PACK.heal;
 // First leg: the tile to act from, looking ahead to where the rest of the movement could take us.
 export function planApproach(s, u) {
   const stand = standing(s, u), all = options(s, u), left = stepsLeft(s, u); let pick = null, top = -1e9;

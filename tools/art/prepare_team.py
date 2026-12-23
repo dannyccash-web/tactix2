@@ -17,7 +17,7 @@ def cut(n):
 def bust(c,hh,hx,WW,HH,frac,at,top,bg,gain):      # head-and-shoulders crop on a softly lit backdrop
     S=int(hh*frac); P=S*2; pad=cv2.copyMakeBorder(c,P,0,P,P,cv2.BORDER_CONSTANT,value=(0,0,0,0)); x0=int(P+hx-S*at); y0=int(P-S*HH/WW*top); q=size(pad[y0:y0+int(S*HH/WW),x0:x0+S],(WW,HH)); yy,xx=np.mgrid[:HH,:WW]; g=np.dstack([np.full((HH,WW),v,np.float32) for v in bg])*(.45+.8*np.exp(-((xx-WW*at)/(WW*.33))**2-((yy-HH*.35)/(HH*.62))**2))[...,None]; a=q[...,3:]/255; return np.clip(q[...,:3]*gain+6,0,255)*a+g*(1-a)
 for t,n in (('a','azure'),('v','vermillion')):
-    c,_,hh,hx=cut(f'{t}_elite.png'); w('team_'+n,bust(c,hh,hx,644,362,.47,.74,.12,(72,58,30) if t=='a' else (26,28,72),1.4),90)
+    c,_,hh,hx=cut(f'{t}_elite.png'); w('team_'+n,bust(c,hh,hx,644,362,.47,.5,.12,(72,58,30) if t=='a' else (26,28,72),1.4),90)
 for u in ('infantry','sniper','elite'):
     c,ww,hh,hx=cut(f'v_{u}.png'); k=1300/hh; w('full_verm_'+u,bleed(size(c,(int(ww*k),1300))),90); w('unit_verm_'+u,bust(c,hh,hx,688,312,.52,.5,.06,(34,34,50),1.25),90)
 # Vermillion sleeves and mark on the first-person rifle
@@ -27,3 +27,10 @@ red=np.dstack([np.full_like(H,177),np.clip(S*1.05+18,0,215),np.clip(V*1.12,0,255
 m=((V>95)&(S<75)&(xx>672)&(xx<738)&(yy>222)&(yy<318)).astype(np.uint8); print('mark box',np.argwhere(m).min(0),np.argwhere(m).max(0)); o=cv2.inpaint(np.clip(o,0,255).astype(np.uint8),cv2.dilate(m,np.ones((7,7))),5,cv2.INPAINT_TELEA).astype(np.float32)
 L=cv2.imread(f'{OUT}/logo_vermillion.webp',-1); la=L[...,3]; hh,ww=la.shape; q=np.float32([[680,228],[733,248],[722,306],[676,286]]); M=cv2.getPerspectiveTransform(np.float32([[0,0],[ww,0],[ww,hh],[0,hh]]),q); la=cv2.warpPerspective(la,M,(g.shape[1],g.shape[0]),flags=cv2.INTER_AREA)[...,None]/255.*.78; o=o*(1-la)+np.array([128,136,140])*la
 w('weapon_verm',np.dstack([o,g[...,3]]),90)
+
+# Locked teams (from the old mockup): slide the figure left so the head is centred, keeping the coloured corners in place. Run once on the original crops.
+def centre(n,head):
+    im=cv2.imread(f'{OUT}/{n}.webp'); im=cv2.resize(im,(644,354),interpolation=cv2.INTER_LANCZOS4); H,W=im.shape[:2]; yy,xx=np.mgrid[:H,:W].astype(np.float32); tl=((xx+yy)<62); br=((W-xx+H-yy)<62); hole=(tl|br).astype(np.uint8); clean=cv2.inpaint(im,cv2.dilate(hole,np.ones((3,3))),7,cv2.INPAINT_TELEA)
+    d=head*W-W/2; a=W*.86-d; mx=np.where(xx<a,xx+d,(a+d)+(xx-a)*(W-1-a-d)/(W-1-a)); o=cv2.remap(clean,mx.astype(np.float32),yy,cv2.INTER_LINEAR); m=cv2.GaussianBlur(hole.astype(np.float32),(0,0),1)[...,None]; w(n,o*(1-m)+im*m,90)
+if len(sys.argv)>2: centre('team_phlox',.625); centre('team_magma',.595); centre('team_virent',.62)
+u=cv2.imread(f'{OUT}/unit_med.webp'); u=cv2.resize(u,None,fx=3.2,fy=3.2,interpolation=cv2.INTER_LANCZOS4); u=cv2.bilateralFilter(u,7,18,5).astype(np.float32); u=np.clip(u*1.5-cv2.GaussianBlur(u,(0,0),2.2)*.5,0,255); h0,w0=u.shape[:2]; c=np.tile(u[:3].mean((0,1)),(452,880,1)); y0=452-h0; f=np.clip(np.arange(h0)/24,0,1)[:,None,None]; g=np.clip(np.minimum(np.arange(880),879-np.arange(880))/40,0,1)[None,:,None]; c[y0:]=c[y0:]*(1-f*g)+u[:,:880]*f*g; w('item_med',c*1.12,90)
