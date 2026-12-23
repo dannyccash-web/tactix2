@@ -11,11 +11,11 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 // dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away. Full damage is always
 //       adjacent and it only goes down from there: slowest for the Sniper, fastest for the Elite, Infantry in between.
 export const UNITS = {
-  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, acc: 6, evade: 2, tough: 0, dmg: [[2, 5], [6, 3], [99, 2]], hp: 9, best: 3, shots: 7 },
-  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, acc: 9, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 11, best: 6, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, acc: 3, evade: 5, tough: 3, dmg: [[1, 8], [2, 6], [3, 4], [5, 3], [99, 2]], hp: 13, best: 4, shots: 1 },
+  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, acc: 5, evade: 2, tough: 0, dmg: [[2, 5], [6, 3], [99, 2]], hp: 10, best: 3, shots: 7 },
+  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, acc: 9, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 10, best: 6, shots: 1 },
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, acc: 7, evade: 5, tough: 2, dmg: [[1, 8], [2, 6], [3, 4], [5, 3], [99, 2]], hp: 12, best: 4, shots: 1 },
   // splash: a hit also does this much to every enemy on a hex next to the target.
-  grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, acc: 3, evade: 6, tough: 5, dmg: [[2, 6], [5, 5], [99, 2]], hp: 12, best: 2, shots: 1, splash: 2 },
+  grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, acc: 4, evade: 6, tough: 3, dmg: [[2, 6], [5, 5], [99, 2]], hp: 13, best: 2, shots: 1, splash: 2 },
 };
 
 // Draft soldiers for the locked teams. Nothing uses these yet. Many are stronger than their Azure and Vermillion counterparts and
