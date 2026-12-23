@@ -14,7 +14,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | Enemy decisions | `src/ai.js` |
 | The 3D level | `src/world.js` |
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
-| Distance blur | `src/dof.js` |
+| Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
 | Battle HUD | `src/hud.js` |
 | Start, mode, team and squad screens | `src/menus.js` |

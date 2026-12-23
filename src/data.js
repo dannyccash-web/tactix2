@@ -36,3 +36,6 @@ export const FIRST_SQUAD = 0; // the opening match always uses the balanced squa
 
 // The overhead tactical view is switched off for now. Set to true to bring back its button, keys and help text.
 export const TACTICAL = false;
+
+// Distance blur is switched off for now. Set to true to bring it back.
+export const DISTANCE_BLUR = false;
