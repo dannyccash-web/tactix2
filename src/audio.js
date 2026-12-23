@@ -1,5 +1,5 @@
 // Interface and weapon sounds are Danny's own files (assets/snd_*.mp3). So is the music, streamed from
-// assets/Tactix_Theme.mp3 (menus, results) and assets/Tactix_Battle.mp3 (matches). Ricochet and death come from Tactix v1. Wind, impacts and the other small cues are synthesised here.
+// assets/Tactix_Theme.mp3 (menus), Tactix_Battle.mp3 (matches), Tactix_Win.mp3 and Tactix_Loss.mp3 (results). Ricochet and death come from Tactix v1. Wind, impacts and the other small cues are synthesised here.
 import { bytes } from './assets.js';
 // at = seconds of near-silence to skip at the start of the file, so the sound lands on the click or muzzle flash
 const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 } };
@@ -17,13 +17,13 @@ init(); // decoded up front so the very first click is heard
 export function unlock() { if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); live = true; if (track?.paused && !held) start(track); }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock, true);
 export function volume(k, v) { vol[k] = v; if (k === 'sfx' && sfx) { ui.gain.value = v; if (!held) sfx.gain.value = v; } if (k === 'music' && track) fade(track, 1, 0); }
-// Music: one looping track at a time, cross-faded. Browsers may hold it until the first click or key press.
-const LEVEL = { Theme: .55, Battle: .36 };
+// Music: one track at a time, cross-faded. Theme and Battle loop; Win and Loss play once, then the theme returns. Browsers may hold it until the first click or key press.
+const LEVEL = { Theme: .55, Battle: .36, Win: .68, Loss: .62 }, ONCE = ['Win', 'Loss'];
 const start = a => a.play().catch(() => {});
 function fade(a, to, sec, done) { clearInterval(a.fader); const from = a.mix ?? 0, t0 = performance.now(), set = () => { const k = sec ? Math.min(1, (performance.now() - t0) / 1000 / sec) : 1; a.mix = from + (to - from) * k; a.volume = a.mix * vol.music * LEVEL[a.id]; if (k === 1) { clearInterval(a.fader); done?.(); } }; a.fader = setInterval(set, 40); set(); }
 export function music(n) {
   if (n === name) return; name = n; const old = track; track = null; if (old) fade(old, 0, .7, () => { old.pause(); old.removeAttribute('src'); old.load(); });
-  if (!n) return; const a = track = new Audio(`assets/Tactix_${n}.mp3`); a.id = n; a.loop = true; a.preload = 'auto'; a.onerror = () => console.error('music', n); fade(a, 1, .7); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
+  if (!n) return; const a = track = new Audio(`assets/Tactix_${n}.mp3`); a.id = n; a.loop = !ONCE.includes(n); if (!a.loop) a.onended = () => { if (track === a) music('Theme'); }; a.preload = 'auto'; a.onerror = () => console.error('music', n); fade(a, 1, a.loop ? .7 : .05); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
 }
 let held = false; // paused: the battle goes quiet, menu buttons don't
 export function pause(p) { if (!ctx) return; held = p; sfx.gain.value = p ? 0 : vol.sfx; if (runner) runner.playbackRate.value = p ? 0 : 1; if (p) track?.pause(); else if (track) start(track); }

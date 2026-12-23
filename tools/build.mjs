@@ -1,5 +1,5 @@
 // Bundles the game, art, fonts and sound effects into index.html, which runs by double-clicking it.
-// The two music tracks (assets/Tactix_*.mp3) stay separate and stream, so the page opens quickly.
+// The music tracks (assets/Tactix_*.mp3) stay separate and stream, so the page opens quickly.
 import { build } from 'esbuild'; import fs from 'node:fs'; import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..'), A = path.join(root, 'assets');
 const mime = { webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
