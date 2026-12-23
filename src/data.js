@@ -10,8 +10,8 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 export const UNITS = {
   infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 6, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
   sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 4,  dmg: [[8, 3], [99, 2]], best: 6, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[1, 5], [2, 4], [3, 3], [5, 2], [99, 1]], best: 2, shots: 1 },
-  // splash: a hit also does this much to every enemy on a hex next to the target. HP was 6 in v1, raised 50% like the Elite's.
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[1, 5], [2, 4], [3, 3], [5, 2], [99, 1]], best: 4, shots: 1 },
+  // splash: a hit also does this much to every enemy on a hex next to the target. HP was 6 in v1, raised 50%.
   grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, def: 5, hp: 9, drop: 12, dmg: [[2, 5], [5, 3], [99, 1]], best: 2, shots: 1, splash: 1 },
 };
 
@@ -26,15 +26,24 @@ export const TEAMS = {
 };
 export const TEAM_ORDER = ['azure', 'vermillion', 'phlox', 'magma', 'virent'];
 
-// Enemy squads. Each costs 15 points, the same budget the player gets. 'heavy' is the team's own 6-point soldier: Elite or Grenadier.
-export const ENEMY_SQUADS = [
-  { units: ['heavy', 'sniper', 'infantry', 'infantry'], meds: 1 },
-  { units: ['heavy', 'infantry', 'infantry', 'infantry', 'infantry'], meds: 1 },
-  { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
-  { units: ['heavy', 'heavy', 'infantry'], meds: 1 },
-  { units: ['heavy', 'sniper', 'sniper'], meds: 1 },
-];
-export const enemySquad = (team, i) => ({ ...ENEMY_SQUADS[i], units: ENEMY_SQUADS[i].units.map(u => (u === 'heavy' ? TEAMS[team].units[2] : u)) });
+// Enemy squads by team. Each costs 15 points, the same budget the player gets. Order is turn order: Elites go third, since one
+// who runs ahead of his squad gets shot down.
+export const ENEMY_SQUADS = {
+  azure: [
+    { units: ['sniper', 'infantry', 'elite', 'infantry', 'infantry'], meds: 0 },
+    { units: ['infantry', 'infantry', 'elite', 'infantry', 'infantry', 'infantry'], meds: 0 },
+    { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
+    { units: ['elite', 'elite', 'infantry', 'infantry'], meds: 1 },
+    { units: ['sniper', 'sniper', 'elite', 'infantry'], meds: 0 },
+  ],
+  vermillion: [
+    { units: ['grenadier', 'sniper', 'infantry', 'infantry'], meds: 1 },
+    { units: ['grenadier', 'infantry', 'infantry', 'infantry', 'infantry'], meds: 1 },
+    { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
+    { units: ['grenadier', 'grenadier', 'infantry'], meds: 1 },
+    { units: ['grenadier', 'sniper', 'sniper'], meds: 1 },
+  ],
+};
 export const FIRST_SQUAD = 0; // the opening match always uses the balanced squad
 
 // The overhead tactical view is switched off for now. Set to true to bring back its button, keys and help text.
