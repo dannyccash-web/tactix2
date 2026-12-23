@@ -100,6 +100,8 @@ export function shot(s, u, t, c = u.col, r = u.row) {
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
+// enemies next to the target, who a grenade also catches
+export const splashed = (s, u, t) => (UNITS[u.type].splash ? alive(s, t.side).filter(x => x !== t && distance(x.col, x.row, t.col, t.row) === 1) : []);
 export function attack(s, u, t) {
   const q = shot(s, u, t);
   if (!canAct(s, u) || t.hp <= 0 || t.side === u.side || !q.sight) return null;
@@ -107,12 +109,12 @@ export function attack(s, u, t) {
   s.acted = true; s.quiet = 0;
   const dealt = hit ? Math.min(t.hp, q.dmg) : 0;
   t.hp -= dealt;
-  const killed = t.hp <= 0;
+  const killed = t.hp <= 0, splash = hit ? splashed(s, u, t).map(x => { const n = Math.min(x.hp, UNITS[u.type].splash); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) : [], downs = +killed + splash.filter(x => x.killed).length;
   if (u.side === 'player') {
-    s.tally.shots++; if (hit) s.tally.hits++; if (killed) s.tally.kills++; s.tally.damage += dealt;
-  } else if (killed) s.tally.lost++;
+    s.tally.shots++; if (hit) s.tally.hits++; s.tally.kills += downs; s.tally.damage += splash.reduce((n, x) => n + x.dealt, dealt);
+  } else s.tally.lost += downs;
   if (!alive(s, t.side).length) { s.winner = u.side; s.over = true; }
-  return { roll, chance: q.hit, d: q.d, hit, dealt, killed };
+  return { roll, chance: q.hit, d: q.d, hit, dealt, killed, splash };
 }
 // Power-ups don't use the turn's action: use them before or after attacking, as many as you have.
 export const canHeal = (s, u) => u === s.active && !s.over && s.meds[u.side] > 0 && u.hp < u.maxHp;

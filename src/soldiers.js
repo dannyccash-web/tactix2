@@ -4,9 +4,9 @@ import { texture } from './assets.js';
 // Row 3 is made from those by tools/art/prepare_soldiers.py: run toward the viewer (2), stand facing away.
 const CW = 768, CH = 576, FEET = 557, PX = 1.86 / 539;
 // where each gun barrel ends, in cell pixels: aiming at the viewer, to the right, to the left
-const MUZZLE = { azure: { infantry: [[383, 110], [650, 288], [148, 298]], sniper: [[378, 145], [630, 314], [119, 313]], elite: [[439, 111], [596, 236], [155, 222]] }, verm: { infantry: [[385, 112], [652, 289], [144, 296]], sniper: [[380, 132], [679, 318], [85, 319]], elite: [[433, 105], [604, 234], [162, 220]] } };
+const MUZZLE = { azure: { infantry: [[383, 110], [650, 288], [148, 298]], sniper: [[378, 145], [630, 314], [119, 313]], elite: [[439, 111], [596, 236], [155, 222]] }, verm: { infantry: [[385, 112], [652, 289], [144, 296]], sniper: [[380, 132], [679, 318], [85, 319]], grenadier: [[383, 113], [580, 306], [161, 292]] } };
 const tex = {}; const get = n => (tex[n] ||= texture(n, { repeat: false }));
-export const preloadSoldiers = () => Promise.all(['azure', 'verm'].flatMap(t => ['infantry', 'sniper', 'elite'].map(u => get(`spr_${t}_${u}`).ready)));
+export const preloadSoldiers = () => Promise.all(Object.entries(MUZZLE).flatMap(([t, l]) => Object.keys(l).map(u => get(`spr_${t}_${u}`).ready)));
 const VERT = 'varying vec2 vU;varying vec3 vW;varying float vD;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 m=viewMatrix*w;vD=-m.z;gl_Position=projectionMatrix*m;}';
 const FRAG = `varying vec2 vU;varying vec3 vW;varying float vD;uniform sampler2D map;uniform vec4 cell;uniform vec3 light,fogC,rimC,glowC;uniform float flash,dis,fogD,rim,px;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}

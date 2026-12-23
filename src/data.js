@@ -10,28 +10,30 @@ export const UNITS = {
   infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 6, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
   sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
   elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
+  // splash: a hit also does this much to every enemy on a hex next to the target. HP was 6 in v1, raised 50% like the Elite's.
+  grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, def: 5, hp: 9, drop: 12, dmg: [[2, 5], [5, 3], [99, 1]], best: 2, shots: 1, splash: 1 },
 };
-export const UNIT_ORDER = ['infantry', 'sniper', 'elite'];
 
 export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 3 };
 
 export const TEAMS = {
-  azure:      { id: 'azure',      name: 'AZURE',      color: '#35e6ee', focus: 'SPEED',  blurb: 'Rapid movement and precision.', playable: true },
-  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true },
+  azure:      { id: 'azure',      name: 'AZURE',      color: '#35e6ee', units: ['infantry', 'sniper', 'elite'], focus: 'SPEED',  blurb: 'Rapid movement and precision.', playable: true },
+  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', units: ['infantry', 'sniper', 'grenadier'], focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true },
   phlox:      { id: 'phlox',      name: 'PHLOX',      color: '#9b59d4', playable: false, note: 'PLAY TO UNLOCK' },
   magma:      { id: 'magma',      name: 'MAGMA',      color: '#f08a2c', playable: false, note: 'PLAY TO UNLOCK' },
   virent:     { id: 'virent',     name: 'VIRENT',     color: '#5fd35a', playable: false, note: 'PLAY TO UNLOCK' },
 };
 export const TEAM_ORDER = ['azure', 'vermillion', 'phlox', 'magma', 'virent'];
 
-// Enemy squads. Each costs 15 points, the same budget the player gets.
+// Enemy squads. Each costs 15 points, the same budget the player gets. 'heavy' is the team's own 6-point soldier: Elite or Grenadier.
 export const ENEMY_SQUADS = [
-  { units: ['elite', 'sniper', 'infantry', 'infantry'], meds: 1 },
-  { units: ['elite', 'infantry', 'infantry', 'infantry', 'infantry'], meds: 1 },
+  { units: ['heavy', 'sniper', 'infantry', 'infantry'], meds: 1 },
+  { units: ['heavy', 'infantry', 'infantry', 'infantry', 'infantry'], meds: 1 },
   { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
-  { units: ['elite', 'elite', 'infantry'], meds: 1 },
-  { units: ['elite', 'sniper', 'sniper'], meds: 1 },
+  { units: ['heavy', 'heavy', 'infantry'], meds: 1 },
+  { units: ['heavy', 'sniper', 'sniper'], meds: 1 },
 ];
+export const enemySquad = (team, i) => ({ ...ENEMY_SQUADS[i], units: ENEMY_SQUADS[i].units.map(u => (u === 'heavy' ? TEAMS[team].units[2] : u)) });
 export const FIRST_SQUAD = 0; // the opening match always uses the balanced squad
 
 // The overhead tactical view is switched off for now. Set to true to bring back its button, keys and help text.

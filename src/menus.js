@@ -1,5 +1,5 @@
 import { h, theme, at, frame, button, img, icon, modal, settingsBody, record, $ui } from './ui.js';
-import { UNITS, UNIT_ORDER, TEAMS, TEAM_ORDER, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import * as A from './audio.js'; import { url } from './assets.js';
+import { UNITS, TEAMS, TEAM_ORDER, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import * as A from './audio.js'; import { url } from './assets.js';
 const CY = 'var(--cy)'; let keys = null, raf = 0;
 addEventListener('keydown', e => { if (!keys || document.querySelector('.modal')) return; const f = keys[e.key]; if (f && !(e.key === 'Enter' && document.activeElement?.matches('button:not(.mcard):not(.tcard.on)'))) { e.preventDefault(); A.play('click'); f(); } });
 export function clear() { cancelAnimationFrame(raf); keys = null; $ui().replaceChildren(); }
@@ -47,20 +47,20 @@ export function team(back, next, now = 'azure') {
 }
 export function squad(back, ready, side = 'azure') {
   theme(side); const art = (kind, k) => `${kind}_${side === 'azure' || k === 'med' ? '' : 'verm_'}${k}`;
-  const men = []; let meds = 0, view = 'elite'; const cost = k => (k === 'med' ? MED_PACK.cost : UNITS[k].cost), total = () => men.reduce((s, k) => s + UNITS[k].cost, 0) + meds * MED_PACK.cost;
+  const men = []; const roster = TEAMS[side].units; let meds = 0, view = roster[2]; const cost = k => (k === 'med' ? MED_PACK.cost : UNITS[k].cost), total = () => men.reduce((s, k) => s + UNITS[k].cost, 0) + meds * MED_PACK.cost;
   const go = () => { if (men.length) ready({ units: [...men], meds }); else A.play('deny'); };
   const { st } = screen('squad_bg_' + side, 'squad', { Enter: go, Escape: back });
   const hero = h('div', { class: 'hero', style: at(560, 24, 520, 880) }), stats = h('div', { class: 'ustats', style: at(1033, 106, 182) }), list = h('div', { class: 'ulist' }), panel = h('div', { class: 'spanel', style: at(1231, 92, 424, 679) });
   const canAdd = k => total() + cost(k) <= SQUAD_BUDGET && (k !== 'med' || meds < POWERUP_CAP), nm = k => (k === 'med' ? 'MED PACK' : UNITS[k].name);
   const add = k => { view = k; if (canAdd(k)) { if (k === 'med') meds++; else men.push(k); A.play('select'); } else { A.play('deny'); panel.classList.remove('full'); void panel.offsetWidth; panel.classList.add('full'); } draw(); };
   const shift = (i, d) => { const j = i + d; if (j < 0 || j >= men.length) return; [men[i], men[j]] = [men[j], men[i]]; A.play('select'); draw(); };
-  const ys = { infantry: [211, 129], sniper: [355, 128], elite: [497, 131], med: [668, 117] };
+  const ys = { [roster[0]]: [211, 129], [roster[1]]: [355, 128], [roster[2]]: [497, 131], med: [668, 117] };
   // a tile lights up only while the pointer is on it
   let hot = null; const light = e => { const k = e.type === 'pointerleave' || e.pointerType === 'touch' ? null : e.target.closest?.('.ucard')?.dataset.k || null; if (k === hot) return; hot = k; for (const c of list.children) c.classList.toggle('on', c.dataset.k === k); };
   // power-ups show the same way as soldiers: a picture in the middle and their details beside it
   const facts = (name, rows) => stats.replaceChildren(h('h2', {}, name), h('dl', {}, rows.flatMap(([a, v]) => [h('dt', {}, a), h('dd', {}, String(v))])));
-  function show() { if (view === 'med') { hero.replaceChildren(h('div', { class: 'item' }, h('div', { class: 'pic' }, img('item_med')), h('p', {}, `Restores ${MED_PACK.heal} HP to the soldier whose turn it is.`), h('p', {}, 'Doesn\'t use up their action.'), frame(440, 466, { fill: 'none', stroke: 'rgba(200,214,220,.5)', sw: 1.5 }))); return facts(MED_PACK.name, [['HEALS', '+' + MED_PACK.heal], ['COST', MED_PACK.cost], ['LIMIT', POWERUP_CAP]]); }
-    hero.replaceChildren(img(art('full', view), null, 'refl'), img(art('full', view), null, 'man')); const u = UNITS[view]; facts(u.name, [['SPEED', u.speed], ['DEFENSE', '+' + u.def], ['HP', u.hp]]); }
+  function show() { if (view === 'med') { hero.replaceChildren(img('item_med', null, 'refl kit'), img('item_med', null, 'kit')); return facts(MED_PACK.name, [['HEALS', '+' + MED_PACK.heal], ['COST', MED_PACK.cost], ['LIMIT', POWERUP_CAP]]); }
+    hero.replaceChildren(img(art('full', view), null, 'refl'), img(art('full', view), null, 'man')); const u = UNITS[view]; facts(u.name, [['SPEED', u.speed], ['DEFENSE', '+' + u.def], ['HP', u.hp], ...(u.splash ? [['SPLASH', u.splash]] : [])]); }
   function draw() { const focus = document.activeElement?.dataset?.f; const c = total(), have = k => (k === 'med' ? meds : men.filter(x => x === k).length);
     list.replaceChildren(...Object.keys(ys).map(k => { const [y, hh] = ys[k], ok = canAdd(k), w = 496; return h('div', { class: 'ucard' + (hot === k ? ' on' : '') + (ok ? '' : ' no'), 'data-k': k, style: at(35, y, w, hh) }, img(art('unit', k), { height: hh - 4 + 'px' }), h('button', { class: 'hit', type: 'button', 'data-f': 'c' + k, 'aria-disabled': ok ? null : 'true', 'aria-label': `Add ${nm(k)}, ${cost(k)} points`, onclick: () => add(k), onmouseenter: () => { if (view !== k) { view = k; A.play('hover'); show(); } } }), h('i', { class: 'dv' }), h('b', {}, nm(k)), h('span', { class: 'pts' }, `${cost(k)} ${cost(k) > 1 ? 'PTS' : 'PT'}`), h('span', { class: 'plus' }, ok ? '+' : k === 'med' && meds >= POWERUP_CAP ? 'MAX ' + POWERUP_CAP : 'NOT ENOUGH POINTS'), frame(w, hh, { fill: 'none', stroke: 'rgba(200,214,220,.42)', sw: 1.3 })); })); show();
     const row = (k, i, key) => h('li', {}, h('small', {}, i == null ? '' : String(i + 1)), icon(k, 28), h('span', {}, i == null ? `${nm(k)} × ${meds}` : nm(k)), h('em', {}, String(i == null ? meds : cost(k))), i == null || men.length < 2 ? null : h('button', { type: 'button', class: 'ar', 'data-f': 'u' + i, disabled: !i, 'aria-label': `Move ${nm(k)} ${i + 1} up`, onclick: () => shift(i, -1) }, '▲'), i == null || men.length < 2 ? null : h('button', { type: 'button', class: 'ar', 'data-f': 'd' + i, disabled: i === men.length - 1, 'aria-label': `Move ${nm(k)} ${i + 1} down`, onclick: () => shift(i, 1) }, '▼'), h('button', { type: 'button', 'data-f': 'x' + key, 'aria-label': 'Remove ' + nm(k), onclick: () => { if (i == null) meds--; else men.splice(i, 1); A.play('select'); draw(); } }, '×'));
