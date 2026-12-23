@@ -48,7 +48,7 @@ export function squad(back, ready, side = 'azure') {
   theme(side); const art = (kind, k) => `${kind}_${side === 'azure' || k === 'med' ? '' : 'verm_'}${k}`;
   const men = []; let meds = 0, view = 'elite'; const cost = k => (k === 'med' ? MED_PACK.cost : UNITS[k].cost), total = () => men.reduce((s, k) => s + UNITS[k].cost, 0) + meds * MED_PACK.cost;
   const go = () => { if (men.length) ready({ units: [...men], meds }); else A.play('deny'); };
-  const { st } = screen('bg_squad', 'squad', { Enter: go, Escape: back });
+  const { st } = screen('squad_bg_' + side, 'squad', { Enter: go, Escape: back });
   const hero = h('div', { class: 'hero', style: at(560, 24, 520, 880) }), stats = h('div', { class: 'ustats', style: at(1033, 106, 182) }), list = h('div', { class: 'ulist' }), panel = h('div', { class: 'spanel', style: at(1231, 92, 424, 679) });
   const canAdd = k => total() + cost(k) <= SQUAD_BUDGET && (k !== 'med' || meds < POWERUP_CAP), nm = k => (k === 'med' ? 'MED PACK' : UNITS[k].name);
   const add = k => { if (k !== 'med') view = k; if (canAdd(k)) { if (k === 'med') meds++; else men.push(k); A.play('select'); } else { A.play('deny'); panel.classList.remove('full'); void panel.offsetWidth; panel.classList.add('full'); } draw(); };
