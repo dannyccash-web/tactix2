@@ -1,4 +1,4 @@
-import { h, hue, frame, button, img, icon, wordmark } from './ui.js'; import { COLS, ROWS, PROPS } from './level.js'; import { tilePos, BOUNDS } from './world.js'; import { TACTICAL, UNITS } from './data.js'; import { idx, hitChance, damageAt } from './rules.js';
+import { h, hue, frame, button, img, icon, wordmark } from './ui.js'; import { COLS, ROWS, PROPS } from './level.js'; import { tilePos, BOUNDS } from './world.js'; import { TACTICAL, UNITS } from './data.js'; import { idx } from './rules.js';
 // Bars compare a soldier with the best of any type. Damage is what they deal at their best range.
 const power = t => Math.max(...UNITS[t].dmg.map(d => d[1])), best = f => Math.max(...Object.keys(UNITS).map(f)), TOP = { speed: best(t => UNITS[t].speed), damage: best(power), def: best(t => UNITS[t].def) };
 const CY = 'var(--cy)', RD = 'var(--rd)';
@@ -51,5 +51,3 @@ export class HUD {
   banner(t, s, en) { this.ban.className = 'ban'; void this.ban.offsetWidth; this.ban.replaceChildren(h('b', {}, t), h('span', {}, s || '')); this.ban.className = 'ban go' + (en ? ' en' : ''); }
   toast(t) { this.toastE.textContent = t; this.toastE.className = 'toast'; void this.toastE.offsetWidth; this.toastE.className = 'toast go'; }
 }
-// accuracy and damage at a few distances, shared by the pop-up and the squad screen
-export const rangeTable = (type, D = [1, 4, 8, 12]) => h('table', { class: 'rt' }, h('tr', {}, h('th', {}, 'HEXES'), ...D.map(d => h('th', {}, String(d)))), h('tr', {}, h('th', {}, 'HIT %'), ...D.map(d => h('td', {}, String(hitChance(type, d))))), h('tr', {}, h('th', {}, 'DAMAGE'), ...D.map(d => h('td', {}, String(damageAt(type, d))))));

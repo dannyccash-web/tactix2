@@ -9,7 +9,7 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 export const UNITS = {
   infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 6, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
   sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 6, def: 2, hp: 9, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
 };
 export const UNIT_ORDER = ['infantry', 'sniper', 'elite'];
 
