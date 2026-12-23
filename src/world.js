@@ -2,12 +2,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texture, image } from './assets.js';
-import { COLS, ROWS, PROPS } from './level.js';
+import { COLS, ROWS, PROPS, HEX, STEP_X, STEP_Z, OX, OZ } from './level.js';
 import { idx } from './rules.js';
 import { suvBody, suvDark, ENGINE, engineSmoke } from './suv.js';
 
-export const HEX = 1.5, STEP_X = HEX * 1.5, STEP_Z = HEX * Math.sqrt(3);
-const OX = (COLS - 1) * STEP_X / 2, OZ = (ROWS - .5) * STEP_Z / 2;
+export { HEX, STEP_X, STEP_Z };
 export const tilePos = (c, r) => new THREE.Vector3(c * STEP_X - OX, 0, (r + (c & 1) / 2) * STEP_Z - OZ);
 export const BOUNDS = { x: OX + HEX, z: OZ + STEP_Z / 2 };
 export function tileFromPoint(p) {

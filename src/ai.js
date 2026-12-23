@@ -3,10 +3,10 @@
 import { UNITS } from './data.js';
 import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct } from './rules.js';
 
-const worth = (u, t, c, r) => { const q = shot(u, t, c, r); return q.sight ? q.hit / 100 * (Math.min(q.dmg, t.hp) + (q.dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0)) : 0; };
-const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(u, t, c, r)));
+const worth = (s, u, t, c, r) => { const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * (Math.min(q.dmg, t.hp) + (q.dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0)) : 0; };
+const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)));
 // expected damage the other side could deal to u on this tile without moving
-const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
+const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
 function field(c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
   for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
@@ -33,7 +33,7 @@ export function planApproach(s, u) {
   }
   return pick && !same(u, ...pick) ? pick : null;
 }
-export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).sort((a, b) => worth(u, b) - worth(u, a))[0] || null : null);
+export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).sort((a, b) => worth(s, u, b) - worth(s, u, a))[0] || null : null);
 // Second leg: with the action spent, use what movement is left to get somewhere better.
 export function planRetreat(s, u) {
   const stand = standing(s, u); let pick = null, top = stand(u.col, u.row) + .15;

@@ -1,6 +1,6 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
 import { UNITS, MED_PACK, DEF_PENALTY, MIN_HIT } from './data.js';
-import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js';
+import { COLS, ROWS, BLOCKED, SPAWNS, center, hitSolid, hitBody } from './level.js';
 
 export const idx = (c, r) => c + r * COLS;
 export const at = i => [i % COLS, Math.floor(i / COLS)];
@@ -8,7 +8,6 @@ export const inBoard = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
 export const passable = (c, r) => inBoard(c, r) && !BLOCKED.has(idx(c, r));
 
 const cube = (c, r) => { const z = r - (c - (c & 1)) / 2; return [c, -c - z, z]; };
-const uncube = (x, z) => [x, z + (x - (x & 1)) / 2];
 
 export function distance(c1, r1, c2, r2) {
   const a = cube(c1, r1), b = cube(c2, r2);
@@ -19,27 +18,18 @@ const ODD = [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export function neighbors(c, r) {
   return ((c & 1) ? ODD : EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => inBoard(a, b));
 }
-function round(x, y, z) {
-  let a = Math.round(x), b = Math.round(y), c = Math.round(z);
-  const dx = Math.abs(a - x), dy = Math.abs(b - y), dz = Math.abs(c - z);
-  if (dx > dy && dx > dz) a = -b - c; else if (dy <= dz) c = -a - b;
-  return [a, c];
-}
-// A line that runs exactly along a hex edge is clear if either side of it is
-// clear. That keeps sight mutual: if you can see them, they can see you.
+// Can one tile see another? True when a straight line between them misses the real outline of every obstacle.
+const seen = new Map();
 export function lineOfSight(c1, r1, c2, r2) {
-  const n = distance(c1, r1, c2, r2);
-  if (n <= 1) return true;
-  const a = cube(c1, r1), b = cube(c2, r2);
-  return [1e-4, -1e-4].some(e => {
-    for (let i = 1; i < n; i++) {
-      const t = i / n, l = k => a[k] + (b[k] - a[k]) * t;
-      const [x, z] = round(l(0) + e, l(1) + e, l(2) - 2 * e);
-      const [c, r] = uncube(x, z);
-      if (!passable(c, r)) return false;
-    }
-    return true;
-  });
+  const a = idx(c1, r1), b = idx(c2, r2), k = Math.min(a, b) * 1000 + Math.max(a, b);
+  if (!seen.has(k)) seen.set(k, hitSolid(center(c1, r1), center(c2, r2)) === 1);
+  return seen.get(k);
+}
+// The first soldier, from either side, standing in the way of a shot from (c, r) at t.
+export function inTheWay(s, u, t, c = u.col, r = u.row) {
+  const a = center(c, r), b = center(t.col, t.row); let best = 1, who = null;
+  for (const x of s.units) { if (x.hp <= 0 || x.id === u.id || x.id === t.id) continue; const k = hitBody(a, b, center(x.col, x.row)); if (k < best) { best = k; who = x; } }
+  return who;
 }
 
 // % chance to hit at a distance. Adjacent never misses; after that the shooter's aim and the target's Defense count.
@@ -113,15 +103,16 @@ export function move(s, u, c, r) {
   return p;
 }
 
-export function shot(u, t, c = u.col, r = u.row) {
-  const d = distance(c, r, t.col, t.row);
-  return { d, sight: lineOfSight(c, r, t.col, t.row), hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d) };
+// see: no obstacle between them. by: a soldier in the line of fire. sight: a clear shot, nothing in between.
+export function shot(s, u, t, c = u.col, r = u.row) {
+  const d = distance(c, r, t.col, t.row), see = lineOfSight(c, r, t.col, t.row), by = see ? inTheWay(s, u, t, c, r) : null;
+  return { d, see, by, sight: see && !by, hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d) };
 }
-export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => lineOfSight(c, r, t.col, t.row));
+export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
 export function attack(s, u, t) {
-  const q = shot(u, t);
+  const q = shot(s, u, t);
   if (!canAct(s, u) || t.hp <= 0 || t.side === u.side || !q.sight) return null;
   const roll = 1 + Math.floor(s.rng() * 100), hit = roll <= q.hit;
   s.acted = true; s.quiet = 0;
