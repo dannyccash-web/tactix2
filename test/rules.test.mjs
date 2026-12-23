@@ -52,3 +52,6 @@ test('splash: a hit does 1 to each enemy next to the target, never to your own s
   { const { s, u, t, a, b } = set(() => .999), res = R.attack(s, u, t); assert.equal(res.hit, false); assert.equal(res.splash.length, 0); assert.equal(a.hp, a.maxHp); assert.equal(b.hp, b.maxHp); }
   { const { s, u, t, a, b, far } = set(() => 0); t.hp = 2; a.hp = b.hp = 1; far.hp = 0; const res = R.attack(s, u, t); assert.ok(res.killed); assert.equal(res.splash.filter(x => x.killed).length, 2); assert.equal(s.tally.kills, 3); assert.equal(s.winner, 'player'); } });
 test('no other soldier splashes', () => { const s = mk(['infantry'], ['infantry', 'infantry']); assert.equal(R.splashed(s, ...s.units).length, 0); });
+test('for every soldier and any Defense: adjacent is 100% and full damage, then neither ever rises with distance', () => {
+  const full = t => R.damageAt(t, 1); for (const t of Object.keys(UNITS)) for (let f = 0; f <= 5; f++) { assert.equal(R.hitChance(t, 1, f), 100); for (let d = 1; d < 20; d++) { const a = R.hitChance(t, d, f), b = R.hitChance(t, d + 1, f); assert.ok(b < a || (a === 5 && b === 5)); assert.ok(R.damageAt(t, d + 1) <= R.damageAt(t, d)); } }
+  for (let d = 2; d < 20; d++) { const k = t => R.damageAt(t, d) / full(t); assert.ok(k('sniper') >= k('infantry') && k('infantry') >= k('elite'), 'share kept at ' + d); } });

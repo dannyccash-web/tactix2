@@ -19,8 +19,8 @@ const ODD = [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export function neighbors(c, r) {
   return ((c & 1) ? ODD : EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => inBoard(a, b));
 }
-// % chance to hit at a distance. Adjacent never misses; after that the shooter's aim and the target's Defense count.
-export const hitChance = (type, d, def = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.min(100, 100 - UNITS[type].drop * (d - 1) - DEF_PENALTY * def)));
+// % chance to hit at a distance. Adjacent never misses; every hex further takes some off, more against high Defense.
+export const hitChance = (type, d, def = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.round(100 - UNITS[type].drop * (d - 1) * (1 + DEF_PENALTY * def))));
 export const damageAt = (type, d) => UNITS[type].dmg.find(([max]) => d <= max)[1];
 
 let uid = 0;

@@ -1,15 +1,16 @@
 // All game balance lives here. Values carried over from Tactix 2 (v1).
 export const SQUAD_BUDGET = 15;
 export const POWERUP_CAP = 5;
-export const DEF_PENALTY = 4;   // each point of the target's Defense takes this many % off a ranged shot
+export const DEF_PENALTY = .1;  // each point of the target's Defense makes accuracy fall this much faster with distance (.1 = 10%)
 export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 
 // drop: % of accuracy lost for every hex past the first. An adjacent target is always hit.
-// dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away.
+// dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away. Full damage is always
+//       adjacent and it only goes down from there: slowest for the Sniper, fastest for the Elite, Infantry in between.
 export const UNITS = {
   infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 6, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
-  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
+  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 4,  dmg: [[8, 3], [99, 2]], best: 6, shots: 1 },
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 7, def: 2, hp: 9, drop: 12, dmg: [[1, 5], [2, 4], [3, 3], [5, 2], [99, 1]], best: 2, shots: 1 },
   // splash: a hit also does this much to every enemy on a hex next to the target. HP was 6 in v1, raised 50% like the Elite's.
   grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, def: 5, hp: 9, drop: 12, dmg: [[2, 5], [5, 3], [99, 1]], best: 2, shots: 1, splash: 1 },
 };
