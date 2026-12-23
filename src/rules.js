@@ -1,5 +1,5 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
-import { UNITS, MED_PACK, DEF_PENALTY, TOUGHNESS, MIN_HIT } from './data.js';
+import { UNITS, MED_PACK, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT } from './data.js';
 import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js'; import { look, lineOfSight } from './sight.js';
 export { lineOfSight };
 
@@ -19,15 +19,15 @@ const ODD = [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export function neighbors(c, r) {
   return ((c & 1) ? ODD : EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => inBoard(a, b));
 }
-// % chance to hit at a distance. Adjacent never misses; every hex further takes some off, more against high Defense.
-export const hitChance = (type, d, def = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.round(100 - UNITS[type].drop * (d - 1) * (1 + DEF_PENALTY * def))));
+// % chance to hit at a distance. Adjacent never misses; every hex further takes some off, more against high Evasiveness.
+export const hitChance = (type, d, evade = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.round(100 - accuracyLoss(UNITS[type].acc) * (d - 1) * (1 + EVASIVENESS * evade))));
 export const toughen = (n, tough = 0) => Math.max(1, Math.round(n * (1 - TOUGHNESS * tough))); // what's left of a hit after Toughness
 export const damageAt = (type, d, tough = 0) => toughen(UNITS[type].dmg.find(([max]) => d <= max)[1], tough);
 
 let uid = 0;
 const makeUnit = (type, side, team, [col, row], n) => {
-  const { name, speed, def, tough, hp, shots } = UNITS[type];
-  return { id: `${side}-${++uid}`, n, type, side, team, name, speed, def, tough, hp, maxHp: hp, shots, col, row };
+  const { name, speed, acc, evade, tough, hp, shots } = UNITS[type];
+  return { id: `${side}-${++uid}`, n, type, side, team, name, speed, acc, evade, tough, hp, maxHp: hp, shots, col, row };
 };
 // Turns alternate: player's 1st soldier, enemy's 1st, player's 2nd, enemy's 2nd... Each side works down its own
 // roster, skips the fallen, and starts again from the top.
@@ -96,7 +96,7 @@ export function move(s, u, c, r) {
 // see: not fully behind an obstacle. by: the soldier covering what would show. sight: part of them is in plain view, so they can be shot.
 export function shot(s, u, t, c = u.col, r = u.row) {
   const d = distance(c, r, t.col, t.row), { see, by, clear } = look(s, u, t, c, r);
-  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d, t.tough) };
+  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.evade), dmg: damageAt(u.type, d, t.tough) };
 }
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;

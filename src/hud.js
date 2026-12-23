@@ -1,8 +1,7 @@
 import { h, hue, frame, button, img, icon } from './ui.js'; import { COLS, ROWS, PROPS } from './level.js'; import { tilePos, BOUNDS } from './world.js'; import { TACTICAL, UNITS } from './data.js'; import { idx } from './rules.js';
 // Bars compare a soldier with the best of any type. Damage is what they deal at their best range.
-const power = t => Math.max(...UNITS[t].dmg.map(d => d[1])), best = f => Math.max(...Object.keys(UNITS).map(f)), TOP = { speed: best(t => UNITS[t].speed), damage: best(power), def: best(t => UNITS[t].def), tough: Math.max(3, best(t => UNITS[t].tough)) };
-// one cell for every 10 HP; the last one can be part full
-const cells = u => Array.from({ length: Math.ceil(u.maxHp / 10) }, (_, i) => { const k = Math.max(0, Math.min(1, (u.hp - i * 10) / 10)), e = h('i', { class: k === 1 ? 'on' : k ? 'part' : '' }); e.style.setProperty('--p', k * 100 + '%'); return e; });
+const power = t => Math.max(...UNITS[t].dmg.map(d => d[1])), best = f => Math.max(...Object.keys(UNITS).map(f)), TOP = { speed: best(t => UNITS[t].speed), damage: best(power), acc: best(t => UNITS[t].acc), evade: best(t => UNITS[t].evade), tough: best(t => UNITS[t].tough) };
+const cells = u => Array.from({ length: u.maxHp }, (_, i) => h('i', { class: i < u.hp ? 'on' : '' }));
 const CY = 'var(--cy)', RD = 'var(--rd)';
 const place = (e, s) => { Object.assign(e.style, { position: 'absolute' }, s); return e; };
 export class HUD {
@@ -39,7 +38,7 @@ export class HUD {
   card(u, p) { const e = this.cardE; if (!u || !p) { if (this.cu) { this.cu = null; e.className = 'card'; } return; } const k = u.id + u.hp;
     if (this.ckk !== k) { this.ckk = k; const bar = (n, v, max) => h('div', { class: 'br', 'aria-label': `${n} ${v} of ${max}` }, h('span', {}, n), h('i', {}, h('u', { style: { width: v / max * 100 + '%' } })));
       e.replaceChildren(h('div', { class: 'hd' }, img(this.art[u.side] + u.type), h('div', {}, h('b', {}, u.name), h('div', { class: 'chp' }, ...cells(u)), h('small', {}, `${u.hp} / ${u.maxHp} HP`))),
-        h('div', { class: 'brs' }, bar('SPEED', u.speed, TOP.speed), bar('DAMAGE', power(u.type), TOP.damage), bar('DEFENSE', u.def, TOP.def), bar('TOUGHNESS', u.tough, TOP.tough))); }
+        h('div', { class: 'brs' }, bar('SPEED', u.speed, TOP.speed), bar('ACCURACY', u.acc, TOP.acc), bar('EVASIVENESS', u.evade, TOP.evade), bar('TOUGHNESS', u.tough, TOP.tough), bar('DAMAGE', power(u.type), TOP.damage))); }
     const W = innerWidth / (Math.min(innerWidth / 1672, innerHeight / 941)), H = innerHeight / Math.min(innerWidth / 1672, innerHeight / 941), w = 296, hh = e.offsetHeight || 210; let x = p.x - p.w / 2 - 26 - w; if (x < 14) x = p.x + p.w / 2 + 26; e.style.transform = `translate(${Math.min(W - w - 14, x)}px,${Math.max(104, Math.min(H - hh - 224, p.y + Math.min(p.hh, 300) / 2 - hh / 2))}px)`; if (this.cu !== u) { this.cu = u; e.className = 'card on ' + (u.side === 'enemy' ? 'en' : ''); } }
   // floating tag over a soldier: brackets when targeted, HP always
   tag(s, p, { target, dim, tac, sel }) { let t = this.tags.get(s); if (!t) { t = h('div', { class: 'tag ' + (s.unit.side === 'player' ? 'fr2' : 'en') }, h('div', { class: 'hp' }), h('div', { class: 'bk', html: '<i></i><i></i><i></i><i></i>' }), h('span', {})); this.world.append(t); this.tags.set(s, t); }
