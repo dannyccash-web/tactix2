@@ -19,11 +19,14 @@ void main(){vec2 u=cell.xy+vU*cell.zw;vec4 t=texture2D(map,u);float a=t.a;vec2 e
  c=mix(fogC,c,exp(-pow(vD*fogD,2.))); gl_FragColor=vec4(c,smoothstep(.36,.62,a)); }`;
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 
+// which still pose shows when someone faces a (0 = straight at the viewer)
+export const idlePose = a => { const b = Math.abs(a); return b <= 1.2 ? 0 : b >= 2.2 ? 10 : a > 0 ? 3 : 5; };
+
 export class Soldier {
   constructor(scene, unit, pos, fog) {
     this.unit = unit; this.pos = pos.clone(); this.facing = unit.side === 'player' ? -Math.PI / 2 : Math.PI / 2; this.aiming = false; this.hurt = 0; this.fall = 0; this.dis = 0; this.gone = false; this.k = Math.random() * 9;
-    const t = unit.side === 'player' ? 'azure' : 'verm'; this.map = get(`spr_${t}_${unit.type}`); this.tips = MUZZLE[t][unit.type]; this.running = false; this.foot = 0; this.lift = 0;
-    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: this.map }, cell: { value: new THREE.Vector4(0, 2 / 3, 1 / 4, 1 / 3) }, light: { value: unit.side === 'player' ? new THREE.Color(.84, .90, .98) : new THREE.Color(.80, .80, .84) }, fogC: { value: fog.color }, fogD: { value: fog.density }, rimC: { value: new THREE.Color(unit.side === 'player' ? '#2fd6e0' : '#ff4a2e') }, glowC: { value: new THREE.Color(unit.side === 'player' ? '#2fd6e0' : '#ff4a2e') }, flash: { value: 0 }, dis: { value: 0 }, rim: { value: 0 }, px: { value: 1 / (CW * 4) } } });
+    const t = unit.team === 'azure' ? 'azure' : 'verm', cool = t === 'azure'; this.map = get(`spr_${t}_${unit.type}`); this.tips = MUZZLE[t][unit.type]; this.running = false; this.foot = 0; this.lift = 0;
+    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: this.map }, cell: { value: new THREE.Vector4(0, 2 / 3, 1 / 4, 1 / 3) }, light: { value: cool ? new THREE.Color(.84, .90, .98) : new THREE.Color(.80, .80, .84) }, fogC: { value: fog.color }, fogD: { value: fog.density }, rimC: { value: new THREE.Color(cool ? '#2fd6e0' : '#ff4a2e') }, glowC: { value: new THREE.Color(cool ? '#2fd6e0' : '#ff4a2e') }, flash: { value: 0 }, dis: { value: 0 }, rim: { value: 0 }, px: { value: 1 / (CW * 4) } } });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.mesh.castShadow = true; this.mesh.userData.soldier = this;
     const dm = this.dm = this.map.clone(); dm.repeat.set(1 / 4, 1 / 3); dm.offset.set(0, 2 / 3); this.map.ready.then(() => { dm.image = this.map.image; dm.needsUpdate = true; });
     this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: dm, alphaTest: .5, side: THREE.DoubleSide });
@@ -40,7 +43,7 @@ export class Soldier {
     const dx = cam.position.x - this.pos.x, dz = cam.position.z - this.pos.z, toCam = this.tilt ? Math.atan2(Math.sin(Math.atan2(-dx, -dz)) * (1 - this.tilt), THREE.MathUtils.lerp(Math.cos(Math.atan2(-dx, -dz)), -1, this.tilt)) : Math.atan2(-dx, -dz);
     let a = this.facing - toCam; a = Math.atan2(Math.sin(a), Math.cos(a)); // 0 = looking at the camera
     const abs = Math.abs(a), right = a > 0, run = this.running, f = this.foot % 2, U = this.mat.uniforms, [s0, s1] = run ? [.65, 2.45] : this.aiming ? [.8, 2.45] : [1.2, 2.2];
-    const n = this.frame = abs <= s0 ? (run ? 8 + f : this.aiming ? 1 : 0) : abs >= s1 ? (run ? 6 + f : 10) : (right ? 2 : 4) + (run ? f : 1);
+    const n = this.frame = !run && !this.aiming ? idlePose(a) : abs <= s0 ? (run ? 8 + f : this.aiming ? 1 : 0) : abs >= s1 ? (run ? 6 + f : 10) : (right ? 2 : 4) + (run ? f : 1);
     U.cell.value.set((n % 4) / 4, 1 - ((n >> 2) + 1) / 3, 1 / 4, 1 / 3); this.dm.offset.set(U.cell.value.x, U.cell.value.y);
     const w = CW * PX, h = CH * PX, lift = -(CH - FEET) * PX, b = run ? this.lift * .06 : 0, breath = 1 + Math.sin(t * 1.7 + this.k) * .0045;
     const z = 1 + (this.tilt || 0) * .45; this.mesh.scale.set(w * z, h * breath * z, 1); this.mesh.position.set(0, (h * breath / 2 + lift) * z, 0);

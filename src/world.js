@@ -108,12 +108,12 @@ export async function buildWorld(renderer) {
   const state = new Uint8Array(COLS * ROWS * 4), stateTex = new THREE.DataTexture(state, COLS, ROWS); stateTex.needsUpdate = true;
   const aoTex = decal(512, 384, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); const k = w / (WX * 2); g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.72)'; for (const p of foot) { g.beginPath(); g.arc((p.x + WX) * k, (p.z + WX * .75) * k, 1.55 * k, 0, 7); g.fill(); } }); aoTex.colorSpace = THREE.NoColorSpace; aoTex.flipY = false;
   const mirror = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType }), mirrorCam = new THREE.PerspectiveCamera(), mirrorMat = new THREE.Matrix4();
-  const U = { tState: { value: stateTex }, tAO: { value: aoTex }, tRub: { value: tex('tx_rubble') }, tWet: { value: tex('tx_wet') }, tMirror: { value: mirror.texture }, mMirror: { value: mirrorMat }, uMirror: { value: 1 }, uTime: { value: 0 }, uTeam: { value: new THREE.Color('#35e6ee') }, uGrid: { value: 0 }, uTac: { value: 0 }, uOrigin: { value: new THREE.Vector2(OX, OZ) }, uAOs: { value: new THREE.Vector2(WX, WX * .75) } };
+  const U = { tState: { value: stateTex }, tAO: { value: aoTex }, tRub: { value: tex('tx_rubble') }, tWet: { value: tex('tx_wet') }, tMirror: { value: mirror.texture }, mMirror: { value: mirrorMat }, uMirror: { value: 1 }, uTime: { value: 0 }, uTeam: { value: new THREE.Color('#35e6ee') }, uFoe: { value: new THREE.Color(1, .24, .16) }, uGrid: { value: 0 }, uTac: { value: 0 }, uOrigin: { value: new THREE.Vector2(OX, OZ) }, uAOs: { value: new THREE.Vector2(WX, WX * .75) } };
   const gm = new THREE.MeshStandardMaterial({ map: tex('tx_pave'), normalMap: tex('nm_pave', { srgb: false }), roughness: .92, envMapIntensity: .5, normalScale: new THREE.Vector2(.9, .9) });
   gm.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec4 vM; uniform mat4 mMirror;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz; vM=mMirror*vec4(vW,1.);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; varying vec4 vM; uniform sampler2D tState,tAO,tRub,tWet,tMirror; uniform float uMirror,uTime,uGrid,uTac; uniform vec3 uTeam; uniform vec2 uOrigin,uAOs; float gWet;
+varying vec3 vW; varying vec4 vM; uniform sampler2D tState,tAO,tRub,tWet,tMirror; uniform float uMirror,uTime,uGrid,uTac; uniform vec3 uTeam,uFoe; uniform vec2 uOrigin,uAOs; float gWet;
 ${NOISE}
 const float R=${HEX.toFixed(4)}, S3=1.7320508;
 vec2 hexAt(vec2 p){ p+=uOrigin; float q=p.x/(1.5*R); float r=p.y/(S3*R)-q*.5; float x=q,z=r,y=-x-z; float a=floor(x+.5),b=floor(y+.5),c=floor(z+.5); vec3 d=abs(vec3(a-x,b-y,c-z)); if(d.x>d.y&&d.x>d.z)a=-b-c; else if(d.y<=d.z)c=-a-b; return vec2(a,c+floor(a*.5)); }
@@ -139,7 +139,7 @@ vec4 stAt(vec2 h){ if(h.x<0.||h.y<0.||h.x>${COLS - 1}.||h.y>${ROWS - 1}.) return
    e+=uTeam*reach*(.012+line*.27+(1.-nreach)*(rim*1.1+glow*.22)); e+=uTeam*rng*(1.-nrng)*(rim*.75+glow*.10);
    float path=step(.2,st.g)*(1.-step(.75,st.g)), sel=step(.75,st.g); float pulse=.75+.25*sin(uTime*5.);
    e+=uTeam*path*(.13+line*.6); e+=uTeam*sel*(.22*pulse+(1.-smoothstep(.09,.09+aa,ed))*1.7*pulse+glow*.4);
-   vec3 en=vec3(1.,.24,.16); float foe=step(.75,st.a); e+=en*foe*(.10+(1.-smoothstep(.06,.06+aa,ed))*1.1+glow*.25);
+   vec3 en=uFoe; float foe=step(.75,st.a); e+=en*foe*(.10+(1.-smoothstep(.06,.06+aa,ed))*1.1+glow*.25);
    outgoingLight+=e; }
 #include <opaque_fragment>`); };
   const pg = new THREE.PlaneGeometry(90, 80, 1, 1); { const u = pg.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * 25, u.getY(i) * 22); }

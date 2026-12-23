@@ -1,4 +1,8 @@
 import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL } from './data.js';
+// every accent colour comes from these, so picking a team recolours the interface: yours first, the other side second
+const HUES = { azure: ['#35e6ee', '53,230,238', '16,84,92', '6,30,34'], vermillion: ['#ff5d47', '255,93,71', '104,34,26', '44,14,12'] };
+export const hue = t => HUES[t][0];
+export function theme(t = 'azure') { const r = document.documentElement.style, a = HUES[t], b = HUES[t === 'azure' ? 'vermillion' : 'azure']; for (const [k, v] of [['--cy', a[0]], ['--c1', a[1]], ['--dk', a[2]], ['--dk2', a[3]], ['--rd', b[0]], ['--c2', b[1]]]) r.setProperty(k, v); }
 export const $ui = () => document.getElementById('ui');
 export function h(tag, o = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) { if (v == null || v === false) continue; if (k === 'style') Object.assign(e.style, v); else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
 export const at = (x, y, w, hh) => ({ position: 'absolute', left: x + 'px', top: y + 'px', ...(w != null && { width: w + 'px' }), ...(hh != null && { height: hh + 'px' }) });

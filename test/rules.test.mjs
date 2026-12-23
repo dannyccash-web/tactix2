@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as R from '../src/rules.js'; import * as AI from '../src/ai.js'; import { COLS, ROWS, BLOCKED, SPAWNS, center, hitSolid } from '../src/level.js';
-import { ENEMY_SQUADS, UNITS, MED_PACK, SQUAD_BUDGET } from '../src/data.js';
+import * as R from '../src/rules.js'; import * as AI from '../src/ai.js'; import { COLS, ROWS, BLOCKED, SPAWNS, center } from '../src/level.js';
+import { ENEMY_SQUADS, UNITS, MED_PACK, SQUAD_BUDGET } from '../src/data.js'; import { columnAt, aimPoint, travel, EYE } from '../src/sight.js';
 const seeded = n => () => ((n = Math.imul(n ^ n >>> 15, 1 | n) + 0x6D2B79F5 | 0) >>> 0) / 2 ** 32;
 const mk = (p, e, o = {}) => R.createBattle({ player: p, enemy: e, ...o });
 const open = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (R.passable(c, r)) open.push([c, r]);
@@ -8,15 +8,16 @@ const open = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) i
 test('neighbours are exactly the tiles at distance 1', () => {
   for (let i = 0; i < COLS * ROWS; i++) { const [c, r] = R.at(i), n = new Set(R.neighbors(c, r).map(x => R.idx(...x)));
     for (let j = 0; j < COLS * ROWS; j++) assert.equal(R.distance(c, r, ...R.at(j)) === 1, n.has(j)); } });
-test('line of sight is mutual everywhere, and obstacles do block', () => {
-  let blocked = 0; for (const a of open) for (const b of open) { const x = R.lineOfSight(...a, ...b); assert.equal(x, R.lineOfSight(...b, ...a)); if (!x) blocked++; }
-  assert.ok(blocked > 500); assert.equal(R.lineOfSight(3, 2, 5, 1), false); });
-test('nobody stands inside an obstacle, and neighbours can always reach each other', () => { for (const a of open) { assert.ok(hitSolid(center(...a), [center(...a)[0] + 1e-4, center(...a)[1]]) === 1, 'inside ' + a); for (const b of R.neighbors(...a)) if (R.passable(...b)) assert.ok(R.lineOfSight(...a, ...b), a + ' > ' + b); } });
-test('soldiers of either side block a shot; the fallen do not', () => {
-  for (const mine of [true, false]) { const s = mk(mine ? ['infantry', 'infantry'] : ['infantry'], mine ? ['infantry'] : ['infantry', 'infantry']), u = s.units[0], w = mine ? s.units[1] : s.units[1], t = s.units[2]; [u.col, u.row, w.col, w.row, t.col, t.row] = [2, 0, 2, 2, 2, 4]; if (mine) t.side = 'enemy';
-    assert.equal(R.shot(s, u, t).by, w); assert.equal(R.attack(s, u, t), null); assert.ok(!R.targets(s, u).includes(t)); w.hp = 0; assert.ok(R.shot(s, u, t).sight); w.hp = 4; [w.col, w.row] = [1, 2]; assert.ok(R.attack(s, u, t)); } });
-test('a shot is always between soldiers with nothing in between, whichever way it is fired', () => {
-  const rnd = seeded(5); for (let i = 0; i < 4000; i++) { const s = mk(['infantry', 'elite', 'sniper'], ['infantry', 'elite', 'sniper']), p = [...open]; for (const u of s.units) [u.col, u.row] = p.splice(rnd() * p.length | 0, 1)[0]; for (const a of s.units) for (const b of s.units) if (a !== b) assert.equal(R.shot(s, a, b).sight, R.shot(s, b, a).sight); } });
+test('obstacles hide soldiers behind them', () => {
+  let hidden = 0; for (const a of open) for (const b of open) if (!R.lineOfSight(...a, ...b)) hidden++; console.log('hidden pairs', hidden, 'of', open.length ** 2); assert.ok(hidden > 4000); assert.equal(R.lineOfSight(3, 1, 5, 1), false); });
+test('nobody stands inside an obstacle, and neighbours always see each other', () => { for (const a of open) { assert.equal(columnAt(...center(...a)).length, 0); for (const b of R.neighbors(...a)) if (R.passable(...b)) assert.ok(R.lineOfSight(...a, ...b), a + ' > ' + b); } });
+test('every allowed shot has a path from the eye to a visible spot that touches no obstacle', () => {
+  let n = 0, graze = 0; for (const a of open) for (const b of open) { if (a === b || !R.lineOfSight(...a, ...b)) continue; const s = mk(['infantry'], ['infantry']), [u, t] = s.units; [u.col, u.row] = a; [t.col, t.row] = b; const p = aimPoint(s, u, t); if (!R.shot(s, u, t).sight) continue; const [x, z] = center(...a); if (travel({ x, y: EYE, z }, p) < .985) graze++; n++; } assert.ok(n > 5000); assert.ok(graze < n * .005, graze + ' of ' + n); });
+test("Danny's screenshot: an enemy showing above the low crates can be shot", () => { const s = mk(['sniper', 'elite'], ['elite']), [u, w, e] = s.units; [u.col, u.row, w.col, w.row, e.col, e.row] = [3, 4, 6, 6, 8, 6]; assert.ok(R.shot(s, u, e).sight); assert.ok(aimPoint(s, u, e).y > .9); });
+test('soldiers of either side block a shot only while they cover the target; the fallen do not', () => {
+  for (const mine of [true, false]) { const s = mk(mine ? ['infantry', 'infantry'] : ['infantry'], mine ? ['infantry'] : ['infantry', 'infantry']), [u, w, t] = s.units; [u.col, u.row, w.col, w.row, t.col, t.row] = [2, 0, 2, 1, 2, 5];
+    assert.equal(R.shot(s, u, t).by, w); if (t.side !== u.side) { assert.equal(R.attack(s, u, t), null); assert.ok(!R.targets(s, u).includes(t)); } w.hp = 0; assert.ok(R.shot(s, u, t).sight); w.hp = 4; [w.col, w.row] = [1, 1]; assert.ok(R.attack(s, u, t)); } });
+test('either team can be played, and each starts on its own side', () => { const a = mk(['elite'], ['elite']), v = mk(['elite'], ['elite'], { team: 'vermillion' }); assert.deepEqual([v.units[0].col, v.units[0].row], [a.units[1].col, a.units[1].row]); assert.equal(v.units[0].team, 'vermillion'); assert.equal(v.units[1].team, 'azure'); });
 test('adjacent always hits; aim falls with distance: sniper best, infantry next, elite worst', () => {
   for (const t of Object.keys(UNITS)) { assert.equal(R.hitChance(t, 1, 2), 100); for (let d = 1; d < 16; d++) { assert.ok(R.hitChance(t, d + 1) <= R.hitChance(t, d)); assert.ok(R.hitChance(t, d, 2) >= 5); } }
   for (let d = 2; d < 16; d++) { assert.ok(R.hitChance('sniper', d) > R.hitChance('infantry', d)); assert.ok(R.hitChance('infantry', d) >= R.hitChance('elite', d)); }
@@ -35,11 +36,11 @@ test('the example turn: move, attack, then use the rest of the movement', () => 
   assert.ok(R.move(s, a, ...go(2))); assert.equal(R.stepsLeft(s, a), 3); [b.col, b.row] = [a.col, a.row - 1]; [b.col, b.row] = open.find(([c, r]) => R.distance(a.col, a.row, c, r) === 3 && R.lineOfSight(a.col, a.row, c, r));
   const x = R.attack(s, a, b); assert.equal(x.hit, false); assert.equal(R.attack(s, a, b), null); assert.ok(R.move(s, a, ...go(3))); assert.equal(R.stepsLeft(s, a), 0); assert.equal(R.reachable(s, a).size, 0); assert.equal(R.move(s, b, b.col, b.row), null); });
 test('no range limit: any enemy in line of sight can be attacked, none without it', () => {
-  let far = 0; for (const a of open) for (const b of open) { if (a === b) continue; const s = mk(['elite'], ['sniper']), [u, t] = s.units; [u.col, u.row] = a; [t.col, t.row] = b; const see = R.lineOfSight(...a, ...b); assert.equal(!!R.attack(s, u, t), see, a + ' ' + b); if (see) far = Math.max(far, R.distance(...a, ...b)); } assert.ok(far >= 12); });
+  let far = 0; for (const a of open) for (const b of open) { if (a === b) continue; const s = mk(['elite'], ['sniper']), [u, t] = s.units; [u.col, u.row] = a; [t.col, t.row] = b; const see = R.shot(s, u, t).sight; assert.equal(!!R.attack(s, u, t), see, a + ' ' + b); if (see) far = Math.max(far, R.distance(...a, ...b)); } assert.ok(far >= 12); });
 test('one action per turn: a med pack uses it up', () => { const s = mk(['elite'], ['elite'], { meds: 2 }), u = s.units[0];
-  assert.equal(R.heal(s, u), 0); u.hp = 1; assert.equal(R.heal(s, u), 3); assert.equal(R.heal(s, u), 0); assert.equal(R.canAct(s, u), false); assert.ok(R.stepsLeft(s, u) > 0); R.endTurn(s); R.endTurn(s); assert.equal(R.heal(s, u), 2); });
+  assert.equal(R.heal(s, u), 0); u.hp = 1; assert.equal(R.heal(s, u), 3); assert.equal(R.heal(s, u), 0); assert.equal(R.canAct(s, u), false); assert.ok(R.stepsLeft(s, u) > 0); R.endTurn(s); R.endTurn(s); u.hp = u.maxHp - 2; assert.equal(R.heal(s, u), 2); });
 test('enemy squads cost the same as the player budget', () => ENEMY_SQUADS.forEach(q => assert.equal(q.units.reduce((n, t) => n + UNITS[t].cost, 0) + q.meds * MED_PACK.cost, SQUAD_BUDGET)));
 test('150 AI-vs-AI matches all finish', () => { let turns = 0, wins = 0;
   for (let g = 0; g < 150; g++) { const q = ENEMY_SQUADS[g % 5], p = ENEMY_SQUADS[(g / 5 | 0) % 5], s = R.createBattle({ player: p.units, meds: 1, enemy: q.units, enemyMeds: 1, rng: seeded(g + 1) }); let k = 0;
-    while (!s.over && k++ < 600) { const u = s.active; if (AI.planHeal(s, u)) assert.ok(R.heal(s, u)); let t = AI.planApproach(s, u); if (t) assert.ok(R.move(s, u, ...t)); t = AI.planAttack(s, u); if (t) assert.ok(R.attack(s, u, t)); if (s.over) break; t = AI.planRetreat(s, u); if (t) assert.ok(R.move(s, u, ...t)); R.endTurn(s); }
+    while (!s.over && k++ < 900) { const u = s.active; if (AI.planHeal(s, u)) assert.ok(R.heal(s, u)); let t = AI.planApproach(s, u); if (t) assert.ok(R.move(s, u, ...t)); t = AI.planAttack(s, u); if (t) assert.ok(R.attack(s, u, t)); if (s.over) break; t = AI.planRetreat(s, u); if (t) assert.ok(R.move(s, u, ...t)); R.endTurn(s); }
     assert.ok(s.over, 'match ' + g + ' stalled'); turns += k; if (s.winner === 'player') wins++; } console.log(`avg soldier turns ${(turns / 150).toFixed(0)}, first side wins ${(wins / 1.5).toFixed(0)}%`); });

@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2, first playable: Azure squad, Melee, one level (Sector A-3).
+Turn-based squad combat seen through your soldiers' eyes. Version 2, first playable: Azure or Vermillion squad, Melee, one level (Sector A-3).
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -11,6 +11,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | Unit stats, costs, budget, enemy squads | `src/data.js` |
 | Board layout and starting positions | `src/level.js` |
 | Combat and movement rules | `src/rules.js` |
+| Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |
 | Enemy decisions | `src/ai.js` |
 | The 3D level | `src/world.js` |
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
@@ -29,5 +30,7 @@ Then rebuild `index.html` (needs Node 20 or later):
 `assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art; their paths point at the working folder used at the time, so adjust them before re-running.
 
 The overhead tactical view is switched off for now. Set `TACTICAL` to `true` at the end of `src/data.js` to bring it back.
+
+After changing an obstacle's 3D model or a soldier sprite sheet, build, run `python3 tools/bake_sight.py`, then build again, so sight matches what's on screen.
 
 The previous game is on the `archive-v1` branch.

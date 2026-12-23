@@ -7,9 +7,9 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 // drop: % of accuracy lost for every hex past the first. An adjacent target is always hit.
 // dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away.
 export const UNITS = {
-  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 4, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
-  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 5, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
-  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 6, def: 2, hp: 6, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
+  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, def: 1, hp: 6, drop: 8,  dmg: [[2, 3], [6, 2], [99, 1]], best: 3, shots: 7 },
+  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, def: 0, hp: 8, drop: 3,  dmg: [[2, 2], [5, 3], [99, 4]], best: 8, shots: 1 },
+  elite:    { id: 'elite',    name: 'ELITE',    cost: 6, speed: 6, def: 2, hp: 9, drop: 12, dmg: [[2, 5], [4, 3], [6, 2], [99, 1]], best: 2, shots: 1 },
 };
 export const UNIT_ORDER = ['infantry', 'sniper', 'elite'];
 
@@ -17,7 +17,7 @@ export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 3 };
 
 export const TEAMS = {
   azure:      { id: 'azure',      name: 'AZURE',      color: '#35e6ee', focus: 'SPEED',  blurb: 'Rapid movement and precision.', playable: true },
-  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', focus: 'DAMAGE', playable: false, note: 'COMING SOON' },
+  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true },
   phlox:      { id: 'phlox',      name: 'PHLOX',      color: '#9b59d4', playable: false, note: 'PLAY TO UNLOCK' },
   magma:      { id: 'magma',      name: 'MAGMA',      color: '#f08a2c', playable: false, note: 'PLAY TO UNLOCK' },
   virent:     { id: 'virent',     name: 'VIRENT',     color: '#5fd35a', playable: false, note: 'PLAY TO UNLOCK' },

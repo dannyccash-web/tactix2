@@ -1,6 +1,7 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
 import { UNITS, MED_PACK, DEF_PENALTY, MIN_HIT } from './data.js';
-import { COLS, ROWS, BLOCKED, SPAWNS, center, hitSolid, hitBody } from './level.js';
+import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js'; import { look, lineOfSight } from './sight.js';
+export { lineOfSight };
 
 export const idx = (c, r) => c + r * COLS;
 export const at = i => [i % COLS, Math.floor(i / COLS)];
@@ -18,38 +19,26 @@ const ODD = [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export function neighbors(c, r) {
   return ((c & 1) ? ODD : EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => inBoard(a, b));
 }
-// Can one tile see another? True when a straight line between them misses the real outline of every obstacle.
-const seen = new Map();
-export function lineOfSight(c1, r1, c2, r2) {
-  const a = idx(c1, r1), b = idx(c2, r2), k = Math.min(a, b) * 1000 + Math.max(a, b);
-  if (!seen.has(k)) seen.set(k, hitSolid(center(c1, r1), center(c2, r2)) === 1);
-  return seen.get(k);
-}
-// The first soldier, from either side, standing in the way of a shot from (c, r) at t.
-export function inTheWay(s, u, t, c = u.col, r = u.row) {
-  const a = center(c, r), b = center(t.col, t.row); let best = 1, who = null;
-  for (const x of s.units) { if (x.hp <= 0 || x.id === u.id || x.id === t.id) continue; const k = hitBody(a, b, center(x.col, x.row)); if (k < best) { best = k; who = x; } }
-  return who;
-}
-
 // % chance to hit at a distance. Adjacent never misses; after that the shooter's aim and the target's Defense count.
 export const hitChance = (type, d, def = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.min(100, 100 - UNITS[type].drop * (d - 1) - DEF_PENALTY * def)));
 export const damageAt = (type, d) => UNITS[type].dmg.find(([max]) => d <= max)[1];
 
 let uid = 0;
-const makeUnit = (type, side, [col, row], n) => {
+const makeUnit = (type, side, team, [col, row], n) => {
   const { name, speed, def, hp, shots } = UNITS[type];
-  return { id: `${side}-${++uid}`, n, type, side, name, speed, def, hp, maxHp: hp, shots, col, row };
+  return { id: `${side}-${++uid}`, n, type, side, team, name, speed, def, hp, maxHp: hp, shots, col, row };
 };
 // Turns alternate: player's 1st soldier, enemy's 1st, player's 2nd, enemy's 2nd... Each side works down its own
 // roster, skips the fallen, and starts again from the top.
-export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, rng = Math.random }) {
+export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', rng = Math.random }) {
+  const foe = team === 'azure' ? 'vermillion' : 'azure', home = team === 'azure' ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
   const s = {
+    teams: { player: team, enemy: foe },
     side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
     meds: { player: meds, enemy: enemyMeds },
     units: [
-      ...player.map((t, i) => makeUnit(t, 'player', SPAWNS.player[i], i + 1)),
-      ...enemy.map((t, i) => makeUnit(t, 'enemy', SPAWNS.enemy[i], i + 1)),
+      ...player.map((t, i) => makeUnit(t, 'player', team, home.player[i], i + 1)),
+      ...enemy.map((t, i) => makeUnit(t, 'enemy', foe, home.enemy[i], i + 1)),
     ],
     tally: { shots: 0, hits: 0, kills: 0, lost: 0, damage: 0 },
   };
@@ -103,10 +92,10 @@ export function move(s, u, c, r) {
   return p;
 }
 
-// see: no obstacle between them. by: a soldier in the line of fire. sight: a clear shot, nothing in between.
+// see: not fully behind an obstacle. by: the soldier covering what would show. sight: part of them is in plain view, so they can be shot.
 export function shot(s, u, t, c = u.col, r = u.row) {
-  const d = distance(c, r, t.col, t.row), see = lineOfSight(c, r, t.col, t.row), by = see ? inTheWay(s, u, t, c, r) : null;
-  return { d, see, by, sight: see && !by, hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d) };
+  const d = distance(c, r, t.col, t.row), { see, by, clear } = look(s, u, t, c, r);
+  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.def), dmg: damageAt(u.type, d) };
 }
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
