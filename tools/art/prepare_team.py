@@ -17,7 +17,7 @@ def cut(n):
 def bust(c,hh,hx,WW,HH,frac,at,top,bg,gain):      # head-and-shoulders crop on a softly lit backdrop
     S=int(hh*frac); P=S*2; pad=cv2.copyMakeBorder(c,P,0,P,P,cv2.BORDER_CONSTANT,value=(0,0,0,0)); x0=int(P+hx-S*at); y0=int(P-S*HH/WW*top); q=size(pad[y0:y0+int(S*HH/WW),x0:x0+S],(WW,HH)); yy,xx=np.mgrid[:HH,:WW]; g=np.dstack([np.full((HH,WW),v,np.float32) for v in bg])*(.45+.8*np.exp(-((xx-WW*at)/(WW*.33))**2-((yy-HH*.35)/(HH*.62))**2))[...,None]; a=q[...,3:]/255; return np.clip(q[...,:3]*gain+6,0,255)*a+g*(1-a)
 for t,n in (('a','azure'),('v','vermillion')):
-    c,_,hh,hx=cut(f'{t}_elite.png'); w('team_'+n,bust(c,hh,hx,644,362,.47,.5,.12,(72,58,30) if t=='a' else (26,28,72),1.4),90)
+    c,_,hh,hx=cut(f'{t}_elite.png'); w('team_'+n,bust(c,hh,hx,644,362,.365,.5,-.035,(72,58,30) if t=='a' else (26,28,72),1.4),90)
 for u in ('infantry','sniper','elite'):
     c,ww,hh,hx=cut(f'v_{u}.png'); k=1300/hh; w('full_verm_'+u,bleed(size(c,(int(ww*k),1300))),90); w('unit_verm_'+u,bust(c,hh,hx,688,312,.52,.5,.06,(34,34,50),1.25),90)
 # Vermillion sleeves and mark on the first-person rifle

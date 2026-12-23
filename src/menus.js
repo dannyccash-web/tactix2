@@ -1,10 +1,11 @@
-import { h, theme, at, frame, button, img, icon, wordmark, modal, settingsBody, record, $ui } from './ui.js';
+import { h, theme, at, frame, button, img, icon, modal, settingsBody, record, $ui } from './ui.js';
 import { UNITS, UNIT_ORDER, TEAMS, TEAM_ORDER, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import * as A from './audio.js'; import { url } from './assets.js';
 const CY = 'var(--cy)'; let keys = null, raf = 0;
 addEventListener('keydown', e => { if (!keys || document.querySelector('.modal')) return; const f = keys[e.key]; if (f && !(e.key === 'Enter' && document.activeElement?.matches('button:not(.mcard):not(.tcard.on)'))) { e.preventDefault(); A.play('click'); f(); } });
 export function clear() { cancelAnimationFrame(raf); keys = null; $ui().replaceChildren(); }
 function screen(bg, cls, k) { clear(); keys = k; const st = h('div', { class: 'stage' }), b = h('div', { class: 'bg', style: { backgroundImage: `url(${url(bg)})` } }), s = h('div', { class: 'screen ' + cls }, b, h('div', { class: 'shade' }), st); $ui().append(s); return { s, st, b }; }
-const steps = (n, x, y, gap, boxed) => h('ol', { class: 'steps' + (boxed ? ' boxed' : ''), style: at(x, y) }, ['MODE', 'TEAM', 'SQUAD'].flatMap((t, i) => [i ? h('li', { class: 'sl', style: { margin: `0 ${gap}px` } }, '/') : null, h('li', { class: i === n ? 'on' : '', 'aria-current': i === n ? 'step' : null }, t)]));
+// every setup screen has the same header: title on the left, where you are on the right, one line under both
+const header = (n, title) => [path('M512 51H1672'), h('h1', { class: 'title', style: at(36, 2) }, title), h('ol', { class: 'steps', style: at(1207, 8) }, ['MODE', 'TEAM', 'SQUAD'].flatMap((t, i) => [i ? h('li', { class: 'sl' }, '/') : null, h('li', { class: i === n ? 'on' : '', 'aria-current': i === n ? 'step' : null }, t)]))];
 const path = (d, extra = '') => h('span', { class: 'fr', html: `<svg width="1672" height="941" style="overflow:visible;position:absolute;left:0;top:0"><path d="${d}" fill="none" stroke="rgba(200,214,220,.38)" stroke-width="1.500"/>${extra}</svg>` });
 
 function embers(host, b, fg) { // drifting embers, and mouse parallax: the soldiers in front move further than the city behind
@@ -27,8 +28,8 @@ export function start(go) {
 export function mode(back, next) {
   theme();
   const { st } = screen('bg_mode', 'mode', { Enter: next, Escape: back });
-  const card = (x, w, pic, t, d, on) => h(on ? 'button' : 'div', { class: 'mcard' + (on ? ' on' : ''), style: at(x, 212, w, 557), type: on ? 'button' : null, 'aria-pressed': on ? 'true' : null, onclick: on ? () => A.play('select') : null, 'aria-disabled': on ? null : 'true' }, h('div', { class: 'pic' }, img(pic)), h('div', { class: 'txt' }, h('b', {}, t), h('span', {}, d)), on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : h('span', { class: 'soon' }, icon('lock', 22), 'COMING SOON'), frame(w, 557, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null }));
-  st.append(path('M0 92L28 66V0M44 77H274L285 66.500H1642'), wordmark(62, 20, 150), steps(0, 634, 17, 49), h('h1', { class: 'title bar', style: at(62, 106) }, 'SELECT GAME TYPE'), card(45, 791, 'card_melee', 'MELEE', 'Eliminate the enemy squad.', true), card(852, 772, 'card_ctf', 'CAPTURE THE FLAG', 'Secure the flag and return it to base.', false),
+  const card = (x, w, pic, t, d, on) => h(on ? 'button' : 'div', { class: 'mcard' + (on ? ' on' : ''), style: at(x, 140, w, 600), type: on ? 'button' : null, 'aria-pressed': on ? 'true' : null, onclick: on ? () => A.play('select') : null, 'aria-disabled': on ? null : 'true' }, h('div', { class: 'pic' }, img(pic)), h('div', { class: 'txt' }, h('b', {}, t), h('span', {}, d)), on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : h('span', { class: 'soon' }, icon('lock', 22), 'COMING SOON'), frame(w, 600, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null }));
+  st.append(...header(0, 'SELECT GAME TYPE'), card(45, 791, 'card_melee', 'MELEE', 'Eliminate the enemy squad.', true), card(852, 772, 'card_ctf', 'CAPTURE THE FLAG', 'Secure the flag and return it to base.', false),
     button('BACK', { x: 36, y: 838, w: 178, hh: 59, cuts: [14, 0, 14, 0], cls: 'dim' }, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, next));
 }
 export function team(back, next, now = 'azure') {
@@ -40,7 +41,7 @@ export function team(back, next, now = 'azure') {
   function show() { const T = TEAMS[pick], had = cards.contains(document.activeElement); theme(pick); for (const [k, g] of Object.entries(groups)) { const on = k === pick; if (!on && g.classList.contains('on')) { g.classList.add('out'); setTimeout(() => { if (!g.classList.contains('on')) { g.style.transition = 'none'; g.classList.remove('out'); void g.offsetWidth; g.style.transition = ''; } }, 480); } if (on) g.classList.remove('out'); g.classList.toggle('on', on); }
     info.className = 'tinfo'; void info.offsetWidth; info.classList.add('in'); info.replaceChildren(h('div', { class: 'tn' }, img('logo_' + pick), h('i'), h('b', {}, T.name)), h('div', { class: 'foc' }, frame(168, 38, { pts: [[1, 1], [166, 1], [139, 37], [1, 37]], stroke: CY, fill: 'rgba(var(--dk2),.6)', sw: 2 }), h('span', {}, T.focus), h('em')), h('p', {}, T.blurb)); cards.replaceChildren(...TEAM_ORDER.map(card)); if (had) cards.querySelector(`[data-t=${pick}]`).focus({ preventScroll: true }); }
   function choose(id) { if (id === pick) return A.play('select'); pick = id; A.play('select'); show(); }
-  st.append(path('M504 51H1672'), trio, steps(1, 1207, 8, 47), h('h1', { class: 'title sm', style: at(36, 2) }, 'SELECT YOUR TEAM'), info, cards,
+  const [rule, ...head] = header(1, 'SELECT YOUR TEAM'); st.append(rule, trio, ...head, info, cards,
     h('div', { class: 'hair', style: at(261, 894, 1095) }), button('BACK', { x: 30, y: 874, w: 211, hh: 46, pts: [[12, 1], [210, 1], [188, 45], [1, 45], [1, 22]], cls: 'dim' }, back), button('CONTINUE', { x: 1376, y: 872, w: 265, hh: 49, pts: [[23, 0], [265, 0], [243, 49], [0, 49]], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go));
   void trio.offsetWidth; show();
 }
@@ -67,5 +68,5 @@ export function squad(back, ready, side = 'azure') {
     rd.disabled = !men.length; if (focus) st.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true }); }
   const rd = button('READY', { x: 1313, y: 837, w: 341, hh: 70, pts: [[36, 0], [341, 0], [341, 45], [327, 70], [0, 70]], fill: CY, stroke: CY, cls: 'pri xl', glow: 'rgba(var(--c1),.35)' }, go); rd.querySelector('.lb').append(h('span', { class: 'chev', html: '<svg width="36" height="28" viewBox="0 0 36 28"><path d="m3 2 12 12L3 26M19 2l12 12-12 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>' }));
   st.parentNode.addEventListener('pointermove', light); st.parentNode.addEventListener('pointerleave', light);
-  st.append(hero, path('M512 51H1230M1250 51H1655'), steps(2, 1272, 12, 30, true), h('h1', { class: 'title sm', style: at(36, 2) }, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 152) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 650, 494) }), stats, panel, button('BACK', { x: 22, y: 840, w: 222, hh: 64, pts: [[1, 1], [201, 1], [208, 18], [213, 24], [221, 63], [1, 63]], cls: 'dim bk' }, back), rd); draw();
+  st.append(hero, ...header(2, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 152) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 650, 494) }), stats, panel, button('BACK', { x: 22, y: 840, w: 222, hh: 64, pts: [[1, 1], [201, 1], [208, 18], [213, 24], [221, 63], [1, 63]], cls: 'dim bk' }, back), rd); draw();
 }
