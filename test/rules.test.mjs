@@ -65,3 +65,9 @@ test('no other soldier splashes', () => { const s = mk(['infantry'], ['infantry'
 test('for every soldier and any Evasiveness: adjacent is 100% and full damage, then neither ever rises with distance', () => {
   const full = t => R.damageAt(t, 1); for (const t of Object.keys(UNITS)) for (let f = 0; f <= 7; f++) { assert.equal(R.hitChance(t, 1, f), 100); for (let d = 1; d < 20; d++) { const a = R.hitChance(t, d, f), b = R.hitChance(t, d + 1, f); assert.ok(b < a || (a === 5 && b === 5)); assert.ok(R.damageAt(t, d + 1) <= R.damageAt(t, d)); } }
   for (let d = 2; d < 20; d++) { const k = t => R.damageAt(t, d) / full(t); assert.ok(k('sniper') >= k('infantry') && k('infantry') >= k('elite'), 'share kept at ' + d); } });
+test("the AI won't shoot through a teammate standing between it and a target two hexes away", () => {
+  const s = mk(['infantry'], ['infantry', 'infantry'], { team: 'azure' }), [a, e, mate] = s.units;
+  const [c, r] = open.find(([c, r]) => R.passable(c, r + 1) && R.passable(c, r + 2) && R.lineOfSight(c, r, c, r + 2)); [e.col, e.row, a.col, a.row] = [c, r, c, r + 2]; s.active = e; s.side = 'enemy'; assert.ok(R.shot(s, e, a).sight);
+  [mate.col, mate.row] = [c, r + 1]; assert.equal(AI.planAttack(s, e), null);
+  [mate.col, mate.row] = SPAWNS.enemy[4]; assert.equal(AI.planAttack(s, e), a);
+});

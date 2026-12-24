@@ -25,12 +25,17 @@ export function start(go) {
     link('STATS', 520, () => modal('SERVICE RECORD', statsBody(), { w: 820, actions: [['CLOSE']] })), link('SETTINGS', 581, () => modal('SETTINGS', settingsBody(), { w: 760, actions: [['DONE']] })),
     h('button', { class: 'link exit', style: at(62, 850, 120, 46), type: 'button', onclick: () => { A.play('click'); window.close(); setTimeout(() => modal('EXIT', h('p', {}, 'You can close this tab to exit. Your record is saved.'), { w: 520, actions: [['STAY']] }), 120); } }, 'EXIT'));
 }
+// Every screen's Back button: Ready's shape mirrored, with « before the word. x lines it up with the content above it,
+// and cy centres it on the height of that screen's Continue or Ready button.
+const BW = 228, BH = 64;
+function backButton(x, cy, back) { const b = button('BACK', { x, y: cy - BH / 2, w: BW, hh: BH, pts: [[1, 1], [BW - 34, 1], [BW - 1, BH - 1], [14, BH - 1], [1, BH - 22]], cls: 'dim back' }, back);
+  b.querySelector('.lb').prepend(h('span', { class: 'chev', html: '<svg width="26" height="20" viewBox="0 0 36 28"><path d="M17 2 5 14l12 12M33 2 21 14l12 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>' })); return b; }
 export function mode(back, next) {
   theme();
   const { st } = screen('bg_mode', 'mode', { Enter: next, Escape: back });
   const card = (x, w, pic, t, d, on) => h(on ? 'button' : 'div', { class: 'mcard' + (on ? ' on' : ''), style: at(x, 140, w, 600), type: on ? 'button' : null, 'aria-pressed': on ? 'true' : null, onclick: on ? () => A.play('select') : null, 'aria-disabled': on ? null : 'true' }, h('div', { class: 'pic' }, img(pic)), h('div', { class: 'txt' }, h('b', {}, t), h('span', {}, d)), on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : h('span', { class: 'soon' }, icon('lock', 22), 'COMING SOON'), frame(w, 600, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null }));
   st.append(...header(0, 'SELECT GAME TYPE'), card(45, 791, 'card_melee', 'MELEE', 'Eliminate the enemy squad.', true), card(852, 772, 'card_ctf', 'CAPTURE THE FLAG', 'Secure the flag and return it to base.', false),
-    button('BACK', { x: 36, y: 838, w: 178, hh: 59, cuts: [14, 0, 14, 0], cls: 'dim' }, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, next));
+    backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, next));
 }
 export function team(back, next, now = 'azure') {
   let pick = now; const go = () => next(pick), step = d => choose(PLAYABLE[(PLAYABLE.indexOf(pick) + d + PLAYABLE.length) % PLAYABLE.length]); theme(pick); const { st } = screen('team_bg', 'team', { Enter: go, Escape: back, ArrowLeft: () => step(-1), ArrowRight: () => step(1) });
@@ -42,7 +47,7 @@ export function team(back, next, now = 'azure') {
     info.className = 'tinfo'; void info.offsetWidth; info.classList.add('in'); info.replaceChildren(h('div', { class: 'tn' }, img('logo_' + pick), h('i'), h('b', {}, T.name)), h('div', { class: 'foc' }, frame(168, 38, { pts: [[1, 1], [166, 1], [139, 37], [1, 37]], stroke: CY, fill: 'rgba(var(--dk2),.6)', sw: 2 }), h('span', {}, T.focus), h('em')), h('p', {}, T.blurb)); cards.replaceChildren(...TEAM_ORDER.map(card)); if (had) cards.querySelector(`[data-t=${pick}]`).focus({ preventScroll: true }); }
   function choose(id) { if (id === pick) return A.play('select'); pick = id; A.play('select'); show(); }
   const [rule, ...head] = header(1, 'SELECT YOUR TEAM'); st.append(rule, trio, ...head, info, cards,
-    h('div', { class: 'hair', style: at(261, 894, 1095) }), button('BACK', { x: 30, y: 874, w: 211, hh: 46, pts: [[12, 1], [210, 1], [188, 45], [1, 45], [1, 22]], cls: 'dim' }, back), button('CONTINUE', { x: 1376, y: 872, w: 265, hh: 49, pts: [[23, 0], [265, 0], [243, 49], [0, 49]], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go));
+    h('div', { class: 'hair', style: at(27 + BW + 16, 896, 1376 - 16 - 27 - BW - 16) }), backButton(27, 872 + 49 / 2, back), button('CONTINUE', { x: 1376, y: 872, w: 265, hh: 49, pts: [[23, 0], [265, 0], [243, 49], [0, 49]], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go));
   void trio.offsetWidth; show();
 }
 export function squad(back, ready, side = 'azure') {
@@ -50,11 +55,11 @@ export function squad(back, ready, side = 'azure') {
   const men = []; const roster = TEAMS[side].units; let meds = 0, view = roster[2]; const cost = k => (k === 'med' ? MED_PACK.cost : UNITS[k].cost), total = () => men.reduce((s, k) => s + UNITS[k].cost, 0) + meds * MED_PACK.cost;
   const go = () => { if (men.length) ready({ units: [...men], meds }); else A.play('deny'); };
   const { st } = screen('squad_bg_' + side, 'squad', { Enter: go, Escape: back });
-  const hero = h('div', { class: 'hero', style: at(560, 24, 520, 880) }), stats = h('div', { class: 'ustats', style: at(1033, 106, 182) }), list = h('div', { class: 'ulist' }), panel = h('div', { class: 'spanel', style: at(1231, 92, 424, 679) });
+  const hero = h('div', { class: 'hero', style: at(560, 24, 520, 880) }), stats = h('div', { class: 'ustats', style: at(1005, 92, 212) }), list = h('div', { class: 'ulist' }), panel = h('div', { class: 'spanel', style: at(1231, 92, 424, 679) });
   const canAdd = k => total() + cost(k) <= SQUAD_BUDGET && (k !== 'med' || meds < POWERUP_CAP), nm = k => (k === 'med' ? 'MED PACK' : UNITS[k].name);
   const add = k => { view = k; if (canAdd(k)) { if (k === 'med') meds++; else men.push(k); A.play('select'); } else { A.play('deny'); panel.classList.remove('full'); void panel.offsetWidth; panel.classList.add('full'); } draw(); };
   const shift = (i, d) => { const j = i + d; if (j < 0 || j >= men.length) return; [men[i], men[j]] = [men[j], men[i]]; A.play('select'); draw(); };
-  const ys = { [roster[0]]: [211, 129], [roster[1]]: [355, 128], [roster[2]]: [497, 131], med: [668, 117] };
+  const ys = { [roster[0]]: [151, 129], [roster[1]]: [295, 128], [roster[2]]: [437, 131], med: [608, 117] }; // the team name, cards and stats all start level with the Your Squad frame
   // a tile lights up only while the pointer is on it
   let hot = null; const light = e => { const k = e.type === 'pointerleave' || e.pointerType === 'touch' ? null : e.target.closest?.('.ucard')?.dataset.k || null; if (k === hot) return; hot = k; for (const c of list.children) c.classList.toggle('on', c.dataset.k === k); };
   // power-ups show the same way as soldiers: a picture in the middle and their details beside it
@@ -68,5 +73,5 @@ export function squad(back, ready, side = 'azure') {
     rd.disabled = !men.length; if (focus) st.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true }); }
   const rd = button('READY', { x: 1313, y: 837, w: 341, hh: 70, pts: [[36, 0], [341, 0], [341, 45], [327, 70], [0, 70]], fill: CY, stroke: CY, cls: 'pri xl', glow: 'rgba(var(--c1),.35)' }, go); rd.querySelector('.lb').append(h('span', { class: 'chev', html: '<svg width="36" height="28" viewBox="0 0 36 28"><path d="m3 2 12 12L3 26M19 2l12 12-12 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>' }));
   st.parentNode.addEventListener('pointermove', light); st.parentNode.addEventListener('pointerleave', light);
-  st.append(hero, ...header(2, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 152) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 650, 494) }), stats, panel, button('BACK', { x: 22, y: 840, w: 222, hh: 64, pts: [[1, 1], [201, 1], [208, 18], [213, 24], [221, 63], [1, 63]], cls: 'dim bk' }, back), rd); draw();
+  st.append(hero, ...header(2, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 92) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 590, 494) }), stats, panel, backButton(35, 837 + 70 / 2, back), rd); draw();
 }

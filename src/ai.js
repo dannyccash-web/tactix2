@@ -1,12 +1,14 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
 import { UNITS, MED_PACK } from './data.js';
-import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns } from './rules.js';
+import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
 // a stun is worth about what the target would have done with the turn it loses
 const daze = (u, t, q) => (stuns(u, q.d) && !t.stunned && q.dmg < t.hp ? 1.2 + UNITS[t.type].cost * .3 : 0);
-const worth = (s, u, t, c, r) => { const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q)) : 0; };
+// two hexes from the target with a teammate on a hex in between: they won't fire through their own man
+const screened = (s, u, t, c = u.col, r = u.row) => distance(c, r, t.col, t.row) === 2 && neighbors(c, r).some(([a, b]) => { const x = distance(a, b, t.col, t.row) === 1 && unitAt(s, a, b); return x && x !== u && x.side === u.side && x.hp > 0; });
+const worth = (s, u, t, c, r) => { if (screened(s, u, t, c, r)) return 0; const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q)) : 0; };
 const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)));
 // expected damage the other side could deal to u on this tile without moving
 const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
@@ -19,7 +21,9 @@ function field(c, r) { // walking distance from a tile, ignoring soldiers
 function standing(s, u) {
   const nerve = Math.max(0, .9 - Math.max(0, s.quiet - 4) * .09); // the longer it stays quiet, the bolder they get
   const f = alive(s, other(u.side)).map(t => field(t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
-  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, Math.min(...f.map(m => m.get(i) ?? 99)) - best) * (u.type === 'sniper' ? .25 : .55)); return memo.get(i); };
+  // Snipers hang back: they'd rather stay about five hexes from the nearest enemy, creeping closer only once things go quiet.
+  const keep = u.type === 'sniper' ? Math.max(2, 5 - Math.max(0, s.quiet - 6) * .5) : 0;
+  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map(m => m.get(i) ?? 99)); memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5); } return memo.get(i); };
 }
 const options = (s, u) => [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])];
 const same = (u, c, r) => u.col === c && u.row === r;
@@ -36,7 +40,7 @@ export function planApproach(s, u) {
   }
   return pick && !same(u, ...pick) ? pick : null;
 }
-export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).sort((a, b) => worth(s, u, b) - worth(s, u, a))[0] || null : null);
+export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).filter(t => !screened(s, u, t)).sort((a, b) => worth(s, u, b) - worth(s, u, a))[0] || null : null);
 // Second leg: with the action spent, use what movement is left to get somewhere better.
 export function planRetreat(s, u) {
   const stand = standing(s, u); let pick = null, top = stand(u.col, u.row) + .15;

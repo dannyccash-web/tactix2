@@ -35,10 +35,13 @@ export class FX {
     draw(); for (const r of [...arcs.map(r => r.m), ...crawl]) this.add(r, life, (k, dt) => { if (r === arcs[0].m) { if ((n += dt) > .035) { n = 0; draw(); glow.forEach((s, i) => { const q = i === glow.length - 1 ? to : arcs[(i / 3 | 0) * 3].a.clone().lerp(to, (i % 3) / 3 + Math.random() * .1); s.position.copy(q); s.scale.setScalar((i % 3 ? .35 : .55) * (.7 + Math.random() * .6)); s.material.opacity = (1 - k) * (Math.random() > .25 ? 1 : .2); s.material.rotation = Math.random() * 6; }); this.light.intensity = Math.max(this.light.intensity, (1 - k) * 20 * (.6 + Math.random() * .4)); } if (hit && k >= burst * .22 && burst < 4) { burst++; this.sparks(to, 10, [2.4, 1.1, 5], 2.6); } if (k > .96) this.light.color.set('#ffb469'); }
       r.visible = Math.random() > (k > .7 ? .5 : .12); r.material.opacity = (r === arcs[0].m ? 1 : .6) * (1 - k * k); });
   }
-  // a crackle on a stunned soldier
-  static(p) { this.sparks(p, 5, [2.2, 1, 4.6], 1.4); }
+  // a stunned soldier: a short arc of lightning flickering over the body, gone in a tenth of a second
+  crackle(p) { const g = new THREE.BufferGeometry(), y = .35 + Math.random() * 1.25, a = Math.random() * 6.28, pts = [];
+    for (let i = 0; i < 6; i++) { const t = a + i * (.25 + Math.random() * .2); pts.push(p.x + Math.cos(t) * (.2 + Math.random() * .08), y + (Math.random() - .5) * .22 + i * .03, p.z + Math.sin(t) * (.2 + Math.random() * .08)); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, .7, 3.2), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); m.frustumCulled = false; this.add(m, .1, k => { m.material.opacity = 1 - k; }); }
   heal(p) { for (let i = 0; i < 3; i++) this.sparks(p.clone().setY(.4 + i * .4), 12, [.3, 3.2, 3], 3); }
-  update(dt) { this.slow = Math.max(0, (this.slow || 0) - dt); this.light.intensity *= Math.exp(-dt * (this.slow ? 8 : 26)); this.live = this.live.filter(f => { f.t += dt; const k = f.t / f.life; if (k >= 1) { this.scene.remove(f.o); f.o.material.dispose(); if (f.o.isPoints || f.o.isLine) f.o.geometry.dispose(); return false; } f.tick?.(k, dt); return true; }); }
+  update(dt) { this.slow = Math.max(0, (this.slow || 0) - dt); this.light.intensity *= Math.exp(-dt * (this.slow ? 8 : 26)); // effects started by another effect's tick (lightning sparks, grenade smoke) join the list after this pass, so none is left behind
+    const now = this.live; this.live = []; const keep = now.filter(f => { f.t += dt; const k = f.t / f.life; if (k >= 1) { this.scene.remove(f.o); f.o.material.dispose(); if (f.o.isPoints || f.o.isLine) f.o.geometry.dispose(); return false; } f.tick?.(k, dt); return true; }); this.live = keep.concat(this.live); }
 }
 // The first-person weapon: painted art on a card that sways, bobs and kicks. One per soldier type, each a full 1672 x 941 frame.
 // tip = where the barrel ends in that frame. The Grenadier borrows the Vermillion Infantry's rifle until his launcher is drawn.

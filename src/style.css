@@ -53,3 +53,5 @@ button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradie
 .card .hd small .stn{margin-left:10px;font-style:normal;color:#d9b3ff;letter-spacing:1.5px}
 .card .hd b.long{font-size:25px}
 .ucard b.long{font-size:29px;top:24px;letter-spacing:0}.ustats h2.long{font-size:27px}
+.btn.back .lb{gap:14px}.btn.back .chev{height:20px}
+.ustats h2.long{line-height:36px;padding-bottom:14px}
