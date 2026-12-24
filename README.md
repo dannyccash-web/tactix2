@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, one level (Sector A-3). Each match puts you against one of the other two teams.
+Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, two boards (Sector A-3 and the Refinery). Each match puts you against one of the other two teams.
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -9,16 +9,17 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | To change | Edit |
 |---|---|
 | Unit stats, costs, budget, enemy squads | `src/data.js` |
-| Board layout and starting positions | `src/level.js` |
+| Boards: size, layout, barrels and starting positions | `src/level.js` |
+| Barrel damage | `BARREL_BLAST` in `src/data.js` |
 | Combat and movement rules | `src/rules.js` |
 | Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |
 | Enemy decisions | `src/ai.js` |
-| The 3D level | `src/world.js` |
+| The 3D levels | `src/world.js` (Sector A-3), `src/refinery.js`, shared tools in `src/kit.js` |
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
 | Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
 | Battle HUD | `src/hud.js` |
-| Start, mode, team and squad screens | `src/menus.js` |
+| Start, mode, board, team and squad screens | `src/menus.js` |
 | Colors, type, layout | `src/style.css` |
 
 Then rebuild `index.html` (needs Node 20 or later):
@@ -27,7 +28,7 @@ Then rebuild `index.html` (needs Node 20 or later):
     npm run build
     npm test
 
-`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`); their paths point at the working folder used at the time, so adjust them before re-running.
+`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`, Refinery: `prepare_refinery.py`); their paths point at the working folder used at the time, so adjust them before re-running.
 
 The overhead tactical view is switched off for now. Set `TACTICAL` to `true` at the end of `src/data.js` to bring it back.
 

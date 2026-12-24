@@ -37,6 +37,7 @@ export function play(k, { g = 1, pan = 0 } = {}) {
   if (ctx.state !== 'running') return; const t = ctx.currentTime, r = .94 + Math.random() * .12;
   if (k === 'hit') { hiss(t, .09, 2600, 300, .4 * g, 'bandpass', 1.5, pan); tone(t, .08, 320, 90, .3 * g, 'triangle', pan); }
   if (k === 'marker') { tone(t, .05, 2300, 1900, .13, 'square'); tone(t + .055, .05, 2300, 1900, .1, 'square'); }
+  if (k === 'explosion') { sample('grenade_launcher', 1 * g, .74 * r, pan); hiss(t, 1.5, 1400, 45, .9 * g, 'lowpass', .7, pan); tone(t, .9, 85, 24, 1 * g, 'sine', pan); hiss(t + .12, .7, 3800, 500, .16 * g, 'bandpass', .9, pan); } // barrels
   if (k === 'hurt') { tone(t, .3, 120, 35, .9); hiss(t, .25, 900, 90, .5); tone(t + .05, 1.2, 3400, 3300, .025); }
   if (k === 'ricochet') sample('ricochet', .5 * g, r, pan);
   if (k === 'death') { sample('death', .3 * g, .82, pan); hiss(t + .35, .3, 500, 60, .5 * g, 'lowpass', 1, pan); }

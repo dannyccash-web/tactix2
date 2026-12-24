@@ -1,12 +1,13 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
-import { UNITS, MED_PACK, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
-import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js'; import { look, lineOfSight } from './sight.js';
-export { lineOfSight };
+import { UNITS, MED_PACK, BARREL_BLAST, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
+import { COLS, ROWS, BLOCKED, BARRELS, SPAWNS, BOARD, setBoard } from './level.js'; import { look, lineOfSight, gone } from './sight.js';
+export { lineOfSight, gone };
 
 export const idx = (c, r) => c + r * COLS;
 export const at = i => [i % COLS, Math.floor(i / COLS)];
 export const inBoard = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
-export const passable = (c, r) => inBoard(c, r) && !BLOCKED.has(idx(c, r));
+// Barrels are in the way until they've gone off. Without a match (s), every barrel is still standing.
+export const passable = (c, r, s) => inBoard(c, r) && !BLOCKED.has(idx(c, r)) && !(s ? s.barrels.some(b => b.hp > 0 && b.col === c && b.row === r) : BARRELS.some(p => p.hexes[0][0] === c && p.hexes[0][1] === r));
 
 const cube = (c, r) => { const z = r - (c - (c & 1)) / 2; return [c, -c - z, z]; };
 
@@ -31,12 +32,14 @@ const makeUnit = (type, side, team, [col, row], n) => {
 };
 // Turns alternate: player's 1st soldier, enemy's 1st, player's 2nd, enemy's 2nd... Each side works down its own
 // roster, skips the fallen, and starts again from the top.
-export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', foe = team === 'azure' ? 'vermillion' : 'azure', rng = Math.random }) {
+export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', foe = team === 'azure' ? 'vermillion' : 'azure', rng = Math.random, board = 'sector' }) {
+  if (BOARD.id !== board) setBoard(board);
   const west = startsWest(team, foe), home = west ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
   const s = {
     teams: { player: team, enemy: foe, west: west ? team : foe, east: west ? foe : team },
     side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
-    meds: { player: meds, enemy: enemyMeds },
+    meds: { player: meds, enemy: enemyMeds }, board,
+    barrels: BARRELS.map((p, i) => ({ id: `barrel-${i}`, barrel: true, i, name: 'BARRELS', col: p.hexes[0][0], row: p.hexes[0][1], tall: !!p.tall, evade: 0, tough: 0, hp: 1, maxHp: 1 })),
     units: [
       ...player.map((t, i) => makeUnit(t, 'player', team, home.player[i], i + 1)),
       ...enemy.map((t, i) => makeUnit(t, 'enemy', foe, home.enemy[i], i + 1)),
@@ -71,7 +74,7 @@ export function reachable(s, u, max = stepsLeft(s, u)) {
     if (d >= max) continue;
     for (const [c, r] of neighbors(...at(cur))) {
       const i = idx(c, r);
-      if (out.has(i) || !passable(c, r) || unitAt(s, c, r)) continue;
+      if (out.has(i) || !passable(c, r, s) || unitAt(s, c, r)) continue;
       out.set(i, { d: d + 1, prev: cur }); q.push(i);
     }
   }
@@ -96,29 +99,44 @@ export function move(s, u, c, r) {
 // see: not fully behind an obstacle. by: the soldier covering what would show. sight: part of them is in plain view, so they can be shot.
 export function shot(s, u, t, c = u.col, r = u.row) {
   const d = distance(c, r, t.col, t.row), { see, by, clear } = look(s, u, t, c, r);
-  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.evade), dmg: damageAt(u.type, d, t.tough) };
+  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.evade), dmg: t.barrel ? 0 : damageAt(u.type, d, t.tough) };
 }
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
+// barrels in plain view, which can be shot like a soldier
+export const barrelTargets = (s, u, c = u.col, r = u.row) => s.barrels.filter(b => b.hp > 0 && shot(s, u, b, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
 // whether a hit from this far away also stuns
 export const stuns = (u, d) => { const k = UNITS[u.type].stun; return k === true || d <= (k || 0); };
 // enemies next to the target, who a grenade also catches
 export const splashed = (s, u, t) => (UNITS[u.type].splash ? alive(s, t.side).filter(x => x !== t && distance(x.col, x.row, t.col, t.row) === 1) : []);
+// Barrels a hit sets off: the one that was shot, or any next to a soldier hit by a grenade.
+const lit = (s, u, t) => (t.barrel ? [t] : UNITS[u.type].splash ? s.barrels.filter(b => b.hp > 0 && distance(b.col, b.row, t.col, t.row) === 1) : []);
+// What a hit on t would set off, in order: each barrel stack and who its blast catches, of either side. One blast sets off the next.
+export function chain(s, u, t) {
+  const out = lit(s, u, t), seen = new Set(out);
+  for (let i = 0; i < out.length; i++) for (const b of s.barrels) if (b.hp > 0 && !seen.has(b) && distance(b.col, b.row, out[i].col, out[i].row) === 1) { seen.add(b); out.push(b); }
+  return out.map(b => ({ barrel: b, hurt: alive(s).filter(x => distance(x.col, x.row, b.col, b.row) === 1) }));
+}
+export const blastOn = x => toughen(BARREL_BLAST, x.tough);
 export function attack(s, u, t) {
   const q = shot(s, u, t);
   if (!canAct(s, u) || t.hp <= 0 || t.side === u.side || !q.sight) return null;
   const roll = 1 + Math.floor(s.rng() * 100), hit = roll <= q.hit;
   s.acted = true; s.quiet = 0;
-  const dealt = hit ? Math.min(t.hp, q.dmg) : 0;
+  const fuse = hit ? chain(s, u, t) : [], dealt = hit ? Math.min(t.hp, q.dmg) : 0;
   t.hp -= dealt;
-  const killed = t.hp <= 0, stunned = hit && !killed && stuns(u, q.d) && !t.stunned; if (stunned) t.stunned = true;
-  const splash = hit ? splashed(s, u, t).map(x => { const n = Math.min(x.hp, toughen(UNITS[u.type].splash, x.tough)); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) : [], downs = +killed + splash.filter(x => x.killed).length;
+  const killed = t.hp <= 0, stunned = hit && !killed && !t.barrel && stuns(u, q.d) && !t.stunned; if (stunned) t.stunned = true;
+  const splash = hit && !t.barrel ? splashed(s, u, t).map(x => { const n = Math.min(x.hp, toughen(UNITS[u.type].splash, x.tough)); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) : [];
+  const blasts = fuse.map(({ barrel, hurt }) => { barrel.hp = 0; return { barrel, hurt: hurt.filter(x => x.hp > 0).map(x => { const n = Math.min(x.hp, blastOn(x)); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) }; });
+  const all = [{ unit: t, dealt, killed: killed && !t.barrel }, ...splash, ...blasts.flatMap(b => b.hurt)], down = side => all.filter(x => x.killed && x.unit.side === side).length;
   if (u.side === 'player') {
-    s.tally.shots++; if (hit) s.tally.hits++; s.tally.kills += downs; s.tally.damage += splash.reduce((n, x) => n + x.dealt, dealt);
-  } else s.tally.lost += downs;
-  if (!alive(s, t.side).length) { s.winner = u.side; s.over = true; }
-  return { roll, chance: q.hit, d: q.d, hit, dealt, killed, splash, stunned };
+    s.tally.shots++; if (hit) s.tally.hits++; s.tally.damage += all.reduce((n, x) => n + (x.unit.side === 'enemy' ? x.dealt : 0), 0);
+  }
+  s.tally.kills += down('enemy'); s.tally.lost += down('player');
+  // a blast can take the last of both squads at once; then whoever fired wins
+  if (!alive(s, other(u.side)).length) { s.winner = u.side; s.over = true; } else if (!alive(s, u.side).length) { s.winner = other(u.side); s.over = true; }
+  return { roll, chance: q.hit, d: q.d, hit, dealt, killed, splash, stunned, blasts };
 }
 // A stunned soldier's turn comes round as usual, but they lose it. True (and the stun wears off) when that's the active soldier now.
 export function wakes(s) { const u = s.active; if (!u || !u.stunned || s.over) return false; u.stunned = false; return true; }

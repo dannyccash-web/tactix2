@@ -34,6 +34,10 @@ export const LOCKED_UNITS = {
   flame_thrower: { team: 'magma',  name: 'FLAME THROWER', cost: 8, speed: 5, acc: 4, evade: 5, tough: 5, dmg: [[2, 8], [4, 5], [6, 3], [99, 2]], hp: 14, best: 3, effect: 'firestorm' },
 };
 
+// Barrels: a hit sets the whole stack off. Everyone on a hex next to it takes this much, whichever side they're on, less their
+// Toughness, and any barrels there go up too. Barrels don't dodge, so the chance to hit is the shooter's plain accuracy.
+export const BARREL_BLAST = 6;
+
 export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 5 };
 
 export const TEAMS = {

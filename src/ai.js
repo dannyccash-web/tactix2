@@ -1,26 +1,32 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
 import { UNITS, MED_PACK } from './data.js';
-import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance } from './rules.js';
+import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
 // a stun is worth about what the target would have done with the turn it loses
 const daze = (u, t, q) => (stuns(u, q.d) && !t.stunned && q.dmg < t.hp ? 1.2 + UNITS[t.type].cost * .3 : 0);
 // two hexes from the target with a teammate on a hex in between: they won't fire through their own man
 const screened = (s, u, t, c = u.col, r = u.row) => distance(c, r, t.col, t.row) === 2 && neighbors(c, r).some(([a, b]) => { const x = distance(a, b, t.col, t.row) === 1 && unitAt(s, a, b); return x && x !== u && x.side === u.side && x.hp > 0; });
-const worth = (s, u, t, c, r) => { if (screened(s, u, t, c, r)) return 0; const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q)) : 0; };
-const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)));
+// what the barrels a shot sets off would be worth: the enemies they'd catch, less anyone of ours (standing at c, r if that's the shooter)
+const boom = (s, u, t, c, r) => chain(s, u, t).reduce((n, { barrel: b }) => n + alive(s).reduce((m, x) => { const d = x === u ? distance(c, r, b.col, b.row) : distance(x.col, x.row, b.col, b.row); return d === 1 ? m + gain(x, blastOn(x)) * (x.side === u.side ? -1.4 : 1) : m; }, 0), 0);
+const worth = (s, u, t, c, r) => { if (!t.barrel && screened(s, u, t, c, r)) return 0; const q = shot(s, u, t, c, r); if (t.barrel) return q.sight ? q.hit / 100 * boom(s, u, t, c, r) : 0; return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q) + (UNITS[u.type].splash ? boom(s, u, t, c, r) : 0)) : 0; };
+// barrels worth a look: only those with someone from the other side next to them, or next to a barrel they'd set off
+const fuses = (s, u) => s.barrels.filter(b => b.hp > 0 && chain(s, u, b).some(k => k.hurt.some(x => x.side !== u.side)));
+const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)), ...fuses(s, u).map(b => worth(s, u, b, c, r)));
 // expected damage the other side could deal to u on this tile without moving
-const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
-function field(c, r) { // walking distance from a tile, ignoring soldiers
+const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1) + powder(s, u, c, r);
+// the danger of standing next to barrels someone on the other side can shoot
+const powder = (s, u, c, r) => s.barrels.reduce((n, b) => (b.hp > 0 && distance(c, r, b.col, b.row) === 1 ? n + Math.max(0, ...alive(s, other(u.side)).map(f => { const q = shot(s, f, b); return q.sight ? q.hit / 100 : 0; })) * Math.min(blastOn(u), u.hp) / 1.5 : n), 0);
+function field(s, c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
-  for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
+  for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b, s)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
   return d;
 }
 // how good a tile is to finish on: out of danger, but heading for this soldier's best range
 function standing(s, u) {
   const nerve = Math.max(0, .9 - Math.max(0, s.quiet - 4) * .09); // the longer it stays quiet, the bolder they get
-  const f = alive(s, other(u.side)).map(t => field(t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
+  const f = alive(s, other(u.side)).map(t => field(s, t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
   // Snipers hang back: they'd rather stay about five hexes from the nearest enemy, creeping closer only once things go quiet.
   const keep = u.type === 'sniper' ? Math.max(2, 5 - Math.max(0, s.quiet - 6) * .5) : 0;
   return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map(m => m.get(i) ?? 99)); memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5); } return memo.get(i); };
@@ -34,13 +40,13 @@ export function planApproach(s, u) {
   const stand = standing(s, u), all = options(s, u), left = stepsLeft(s, u); let pick = null, top = -1e9;
   for (const [c, r, d] of all) {
     const rest = left - d; let after = stand(c, r);
-    if (rest > 0) { const seen = new Set([idx(c, r)]); let ring = [[c, r]]; for (let k = 0; k < rest; k++) { const n = []; for (const p of ring) for (const [a, b] of neighbors(...p)) { const i = idx(a, b); if (seen.has(i) || !passable(a, b) || (unitAt(s, a, b) && !same(u, a, b))) continue; seen.add(i); n.push([a, b]); after = Math.max(after, stand(a, b)); } ring = n; } }
+    if (rest > 0) { const seen = new Set([idx(c, r)]); let ring = [[c, r]]; for (let k = 0; k < rest; k++) { const n = []; for (const p of ring) for (const [a, b] of neighbors(...p)) { const i = idx(a, b); if (seen.has(i) || !passable(a, b, s) || (unitAt(s, a, b) && !same(u, a, b))) continue; seen.add(i); n.push([a, b]); after = Math.max(after, stand(a, b)); } ring = n; } }
     const v = (canAct(s, u) ? bestShot(s, u, c, r) * 2.2 : 0) + after - d * .02;
     if (v > top + 1e-6) { top = v; pick = [c, r]; }
   }
   return pick && !same(u, ...pick) ? pick : null;
 }
-export const planAttack = (s, u) => (canAct(s, u) ? targets(s, u).filter(t => !screened(s, u, t)).sort((a, b) => worth(s, u, b) - worth(s, u, a))[0] || null : null);
+export const planAttack = (s, u) => (canAct(s, u) ? [...targets(s, u).filter(t => !screened(s, u, t) && worth(s, u, t, u.col, u.row) >= 0), ...(b => barrelTargets(s, u).filter(x => b.has(x) && worth(s, u, x, u.col, u.row) > 0))(new Set(fuses(s, u)))].sort((a, b) => worth(s, u, b, u.col, u.row) - worth(s, u, a, u.col, u.row))[0] || null : null);
 // Second leg: with the action spent, use what movement is left to get somewhere better.
 export function planRetreat(s, u) {
   const stand = standing(s, u); let pick = null, top = stand(u.col, u.row) + .15;

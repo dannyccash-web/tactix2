@@ -1,11 +1,11 @@
 import { h, theme, at, frame, button, img, icon, modal, settingsBody, record, $ui } from './ui.js';
-import { UNITS, TEAMS, TEAM_ORDER, PLAYABLE, ART, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import * as A from './audio.js'; import { url } from './assets.js';
+import { UNITS, TEAMS, TEAM_ORDER, PLAYABLE, ART, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import { BOARDS, BOARD_ORDER, HEX, STEP_X, STEP_Z } from './level.js'; import * as A from './audio.js'; import { url } from './assets.js';
 const CY = 'var(--cy)'; let keys = null, raf = 0;
 addEventListener('keydown', e => { if (!keys || document.querySelector('.modal')) return; const f = keys[e.key]; if (f && !(e.key === 'Enter' && document.activeElement?.matches('button:not(.mcard):not(.tcard.on)'))) { e.preventDefault(); A.play('click'); f(); } });
 export function clear() { cancelAnimationFrame(raf); keys = null; $ui().replaceChildren(); }
 function screen(bg, cls, k) { clear(); keys = k; const st = h('div', { class: 'stage' }), b = h('div', { class: 'bg', style: { backgroundImage: `url(${url(bg)})` } }), s = h('div', { class: 'screen ' + cls }, b, h('div', { class: 'shade' }), st); $ui().append(s); return { s, st, b }; }
 // every setup screen has the same header: title on the left, where you are on the right, one line under both
-const header = (n, title) => [path('M512 51H1672'), h('h1', { class: 'title', style: at(36, 2) }, title), h('ol', { class: 'steps', style: at(1207, 8) }, ['MODE', 'TEAM', 'SQUAD'].flatMap((t, i) => [i ? h('li', { class: 'sl' }, '/') : null, h('li', { class: i === n ? 'on' : '', 'aria-current': i === n ? 'step' : null }, t)]))];
+const header = (n, title) => [path('M536 51H1672'), h('h1', { class: 'title', style: at(36, 2) }, title), h('ol', { class: 'steps', style: { position: 'absolute', right: '30px', top: '8px' } }, ['MODE', 'BOARD', 'TEAM', 'SQUAD'].flatMap((t, i) => [i ? h('li', { class: 'sl' }, '/') : null, h('li', { class: i === n ? 'on' : '', 'aria-current': i === n ? 'step' : null }, t)]))];
 const path = (d, extra = '') => h('span', { class: 'fr', html: `<svg width="1672" height="941" style="overflow:visible;position:absolute;left:0;top:0"><path d="${d}" fill="none" stroke="rgba(200,214,220,.38)" stroke-width="1.500"/>${extra}</svg>` });
 
 function embers(host, b, fg) { // drifting embers, and mouse parallax: the soldiers in front move further than the city behind
@@ -37,6 +37,18 @@ export function mode(back, next) {
   st.append(...header(0, 'SELECT GAME TYPE'), card(45, 791, 'card_melee', 'MELEE', 'Eliminate the enemy squad.', true), card(852, 772, 'card_ctf', 'CAPTURE THE FLAG', 'Secure the flag and return it to base.', false),
     backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, next));
 }
+// a board seen from above: every hex, what's in the way, and the barrels
+function plan(b) { const w = (b.cols - 1) * STEP_X + 2 * HEX, hh = (b.rows + .5) * STEP_Z, at2 = new Map(b.props.flatMap(p => p.hexes.map(x => [x.join(), p.type === 'barrels' ? 'b' : 'w']))), pts = Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * HEX * .93, Math.sin(i * Math.PI / 3) * HEX * .93]); let s = '';
+  for (let c = 0; c < b.cols; c++) for (let r = 0; r < b.rows; r++) { const x = HEX + c * STEP_X, y = (r + .5 + (c & 1) / 2) * STEP_Z; s += `<polygon class="${at2.get(c + ',' + r) || 'o'}" points="${pts.map(([a, q]) => (x + a).toFixed(1) + ',' + (y + q).toFixed(1)).join(' ')}"/>`; }
+  return h('span', { class: 'plan', html: `<svg viewBox="0 0 ${w.toFixed(1)} ${hh.toFixed(1)}" style="width:${(w * 4.6).toFixed(0)}px;height:${(hh * 4.6).toFixed(0)}px">${s}</svg>` }); } // both plans are at the same scale, so their sizes compare
+export function board(back, next, now = 'sector') {
+  theme(); let pick = now; const go = () => next(pick), step = d => choose(BOARD_ORDER[(BOARD_ORDER.indexOf(pick) + d + BOARD_ORDER.length) % BOARD_ORDER.length]);
+  const { st } = screen('bg_mode', 'mode board', { Enter: go, Escape: back, ArrowLeft: () => step(-1), ArrowRight: () => step(1) }), cards = h('div', {});
+  const card = (id, i) => { const b = BOARDS[id], on = id === pick, [x, w] = [[45, 791], [852, 791]][i]; return h('button', { class: 'mcard' + (on ? ' on' : ''), style: at(x, 140, w, 600), type: 'button', 'data-b': id, 'aria-pressed': String(on), onclick: () => choose(id) }, h('div', { class: 'pic' }, img('board_' + id)), h('div', { class: 'txt' }, h('b', {}, b.name), h('span', {}, b.blurb)), plan(b), on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : null, frame(w, 600, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null })); };
+  function show() { const had = cards.contains(document.activeElement); cards.replaceChildren(...BOARD_ORDER.map(card)); if (had) cards.querySelector(`[data-b=${pick}]`).focus({ preventScroll: true }); }
+  function choose(id) { A.play('select'); if (id === pick) return; pick = id; show(); }
+  st.append(...header(1, 'SELECT YOUR BOARD'), cards, backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go)); show();
+}
 export function team(back, next, now = 'azure') {
   let pick = now; const go = () => next(pick), step = d => choose(PLAYABLE[(PLAYABLE.indexOf(pick) + d + PLAYABLE.length) % PLAYABLE.length]); theme(pick); const { st } = screen('team_bg', 'team', { Enter: go, Escape: back, ArrowLeft: () => step(-1), ArrowRight: () => step(1) });
   // the squad in front of the armory: the new team slides in from the left as the old one slides away
@@ -46,7 +58,7 @@ export function team(back, next, now = 'azure') {
   function show() { const T = TEAMS[pick], had = cards.contains(document.activeElement); theme(pick); for (const [k, g] of Object.entries(groups)) { const on = k === pick; if (!on && g.classList.contains('on')) { g.classList.add('out'); setTimeout(() => { if (!g.classList.contains('on')) { g.style.transition = 'none'; g.classList.remove('out'); void g.offsetWidth; g.style.transition = ''; } }, 480); } if (on) g.classList.remove('out'); g.classList.toggle('on', on); }
     info.className = 'tinfo'; void info.offsetWidth; info.classList.add('in'); info.replaceChildren(h('div', { class: 'tn' }, img('logo_' + pick), h('i'), h('b', {}, T.name)), h('div', { class: 'foc' }, frame(168, 38, { pts: [[1, 1], [166, 1], [139, 37], [1, 37]], stroke: CY, fill: 'rgba(var(--dk2),.6)', sw: 2 }), h('span', {}, T.focus), h('em')), h('p', {}, T.blurb)); cards.replaceChildren(...TEAM_ORDER.map(card)); if (had) cards.querySelector(`[data-t=${pick}]`).focus({ preventScroll: true }); }
   function choose(id) { if (id === pick) return A.play('select'); pick = id; A.play('select'); show(); }
-  const [rule, ...head] = header(1, 'SELECT YOUR TEAM'); st.append(rule, trio, ...head, info, cards,
+  const [rule, ...head] = header(2, 'SELECT YOUR TEAM'); st.append(rule, trio, ...head, info, cards,
     h('div', { class: 'hair', style: at(27 + BW + 16, 896, 1376 - 16 - 27 - BW - 16) }), backButton(27, 872 + 49 / 2, back), button('CONTINUE', { x: 1376, y: 872, w: 265, hh: 49, pts: [[23, 0], [265, 0], [243, 49], [0, 49]], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go));
   void trio.offsetWidth; show();
 }
@@ -73,5 +85,5 @@ export function squad(back, ready, side = 'azure') {
     rd.disabled = !men.length; if (focus) st.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true }); }
   const rd = button('READY', { x: 1313, y: 837, w: 341, hh: 70, pts: [[36, 0], [341, 0], [341, 45], [327, 70], [0, 70]], fill: CY, stroke: CY, cls: 'pri xl', glow: 'rgba(var(--c1),.35)' }, go); rd.querySelector('.lb').append(h('span', { class: 'chev', html: '<svg width="36" height="28" viewBox="0 0 36 28"><path d="m3 2 12 12L3 26M19 2l12 12-12 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>' }));
   st.parentNode.addEventListener('pointermove', light); st.parentNode.addEventListener('pointerleave', light);
-  st.append(hero, ...header(2, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 92) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 590, 494) }), stats, panel, backButton(35, 837 + 70 / 2, back), rd); draw();
+  st.append(hero, ...header(3, 'BUILD YOUR SQUAD'), h('div', { class: 'tm', style: at(37, 92) }, TEAMS[side].name), list, h('div', { class: 'hair', style: at(35, 590, 494) }), stats, panel, backButton(35, 837 + 70 / 2, back), rd); draw();
 }

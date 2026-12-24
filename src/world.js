@@ -1,30 +1,14 @@
 // Builds the Sector A-3 battlefield out of the industrial texture atlas.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { texture, image } from './assets.js';
-import { COLS, ROWS, PROPS, HEX, STEP_X, STEP_Z, OX, OZ } from './level.js';
-import { idx } from './rules.js'; import { PLAYABLE } from './data.js';
+import { PROPS, OX, OZ } from './level.js'; import { tilePos, BOUNDS, NOISE, toolbox, hexState, hexCode, hexMarks } from './kit.js';
 import { suvBody, suvDark, ENGINE, engineSmoke } from './suv.js';
 
-export { HEX, STEP_X, STEP_Z };
-export const tilePos = (c, r) => new THREE.Vector3(c * STEP_X - OX, 0, (r + (c & 1) / 2) * STEP_Z - OZ);
-export const BOUNDS = { x: OX + HEX, z: OZ + STEP_Z / 2 };
-export function tileFromPoint(p) {
-  let best = null, d = HEX * HEX * .8; const c0 = Math.round((p.x + OX) / STEP_X);
-  for (let c = c0 - 1; c <= c0 + 1; c++) { if (c < 0 || c >= COLS) continue; const r0 = Math.round((p.z + OZ) / STEP_Z - (c & 1) / 2);
-    for (let r = r0 - 1; r <= r0 + 1; r++) { if (r < 0 || r >= ROWS) continue; const q = tilePos(c, r), e = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (e < d) { d = e; best = [c, r]; } } }
-  return best;
-}
 const FOG = new THREE.Color('#66737f');
-const NOISE = `
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`;
 
 export async function buildWorld(renderer) {
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(FOG, .0125); scene.background = FOG.clone();
-  let seed = 7; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
-  const wait = []; const tex = (n, o) => { const t = texture(n, o); wait.push(t.ready); return t; };
+  const { rnd, wait, tex, add, mat4, box, put, rock, decal, wear, plane, flush, banner, wave, banners } = toolbox(scene, 7);
   const M = {}; const std = (k, map, nm, o = {}) => M[k] = new THREE.MeshStandardMaterial({ map: map && tex(map), normalMap: nm ? tex(nm, { srgb: false }) : null, roughness: .9, metalness: 0, envMapIntensity: .55, ...o });
   std('wall', 'tx_wall', 'nm_wall', { color: new THREE.Color(1.75, 1.8, 1.86), normalScale: new THREE.Vector2(.5, .5) }); std('block', 'tx_aggregate', null, { color: '#a9adb0' }); std('pale', 'tx_pave', 'nm_pave', { color: '#c4c6c4' });
   std('steel', 'tx_steel', 'nm_steel', { metalness: .45, roughness: .55, envMapIntensity: 1.1, color: new THREE.Color(1.5, 1.5, 1.5) }); std('corr', 'tx_corrugated', 'nm_corrugated', { metalness: .35, roughness: .6, envMapIntensity: .9, color: new THREE.Color(1.4, 1.4, 1.4) });
@@ -35,12 +19,6 @@ export async function buildWorld(renderer) {
   M.warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb56b').multiplyScalar(4.2) }); M.red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3420').multiplyScalar(4) });
 
   // ---- static geometry, merged per material
-  const bins = {}; const add = (k, g, m) => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); if (m) g.applyMatrix4(m); (bins[k] ||= []).push(g); };
-  const mat4 = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1));
-  // box whose texture is measured in metres (s = metres per repeat; s=0 stretches one tile over each face)
-  function box(w, h, d, s = 2.4) { const g = new THREE.BoxGeometry(w, h, d); if (s) { const uv = g.attributes.uv, dim = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]], o = rnd(), q = rnd(); for (let i = 0; i < 24; i++) { const [a, b] = dim[i >> 2]; uv.setXY(i, uv.getX(i) * a / s + o, uv.getY(i) * b / s + q); } } return g; }
-  const put = (parent, k, g, x, y, z, ry = 0, rx = 0, rz = 0) => { const m = mat4(x, y, z, ry, rx, rz); if (parent) m.premultiply(parent); add(k, g, m); };
-  function rock(r) { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position, v = new THREE.Vector3(), k = rnd(0, 99); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 9 / r * .3 + k) * Math.cos(v.z * 7 / r * .3 + k * 2) * .22 + 1; p.setXYZ(i, v.x * n, v.y * n * .62, v.z * n * 1.1); } g.computeVertexNormals(); return g; }
   function rubble(x, z, n, spread, big = .26) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), d = Math.sqrt(rnd()) * spread, r = rnd(.05, big); put(null, 'rubble', rock(r), x + Math.cos(a) * d, r * .3, z + Math.sin(a) * d, rnd(0, 6)); } }
   function jersey(P, x, z, ry, len = 2.6, k = 'barrier') { const s = new THREE.Shape([[-.36, 0], [.36, 0], [.36, .14], [.17, .42], [.13, .98], [-.13, .98], [-.17, .42], [-.36, .14]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 1 }); g.translate(0, 0, -len / 2); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getZ(i) + p.getX(i) * .5) / 1.5, p.getY(i) / 1.35); put(P, k, g, x, 0, z, ry); }
   function crate(P, x, y, z, ry, w = 1.5, h = .85, d = 1) { put(P, 'crate', box(w, h, d, 0), x, y + h / 2, z, ry); const m = mat4(x, y, z, ry); if (P) m.premultiply(P); add('steel', box(w + .05, .05, d + .05, 1), mat4(0, h * .66, 0).premultiply(m)); for (const s of [-1, 1]) add('steel', box(.1, h + .05, d + .08, 1), mat4(s * w * .31, h / 2, 0).premultiply(m)); }
@@ -48,20 +26,7 @@ export async function buildWorld(renderer) {
   function rail(P, x0, x1, y, z) { const w = x1 - x0; for (const h of [.55, 1.05]) put(P, 'steel', box(w, .05, .05, 1), (x0 + x1) / 2, y + h, z); for (let x = x0; x <= x1 + .01; x += w / Math.max(1, Math.round(w / 1.6))) put(P, 'steel', box(.06, 1.05, .06, 1), x, y + .52, z); }
 
   // ---- decals and banners painted on canvas
-  const decal = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const wear = (g, w, h, n = 900) => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { g.globalAlpha = rnd(.15, .8); const r = rnd() ** 3 * w * .03 + .6; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), r, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
   const stencil = txt => decal(512, 512, (g, w, h) => { g.fillStyle = 'rgba(205,205,196,.8)'; g.font = '700 250px Rajdhani,sans-serif'; g.textAlign = 'center'; g.fillText(txt, w / 2, 250); for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(20 + i * 100, 480); g.lineTo(80 + i * 100, 340); g.lineTo(130 + i * 100, 340); g.lineTo(70 + i * 100, 480); g.fill(); } wear(g, w, h); });
-  const plane = (t, w, h, m, o = {}) => { const k = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMapIntensity: .4, ...o })); k.applyMatrix4(m); k.receiveShadow = true; scene.add(k); return k; };
-  const flap = [];
-  // Banners show whichever team starts on their side of the sector, so they're repainted for each match (see banners() below)
-  const flags = [], logos = {}, TINT = { azure: '#3d6fa8', vermillion: '#c23a2c', xyrlox: '#6a44a6' };
-  async function banner(team, tint, x, y, z, ry, w = 2.4, h = 5) {
-    const f = await image('tx_fabric'); await Promise.all(PLAYABLE.map(async n => { logos[n] = await image('logo_' + n); }));
-    const paint = n => { const l = logos[n]; tint = TINT[n]; return decal(384, 800, (g, W, H) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * .86); g.lineTo(W / 2, H); g.lineTo(0, H * .86); g.clip(); g.filter = 'grayscale(1) brightness(2.6) contrast(1.15)'; g.drawImage(f, 0, 0, W, W); g.drawImage(f, 0, W, W, W); g.drawImage(f, 0, 2 * W, W, W); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = .85; g.filter = 'grayscale(1) brightness(2.1)'; const s = W * .62; g.drawImage(l, (W - s) / 2, H * .3, s, s * l.height / l.width); g.filter = 'none'; g.globalAlpha = 1; }); };
-    const g = new THREE.PlaneGeometry(w, h, 10, 20), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paint(team), alphaTest: .5, side: THREE.DoubleSide, roughness: .95, envMapIntensity: .4 }));
-    m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; scene.add(m); flap.push({ p: g.attributes.position, o: g.attributes.position.array.slice(), h, k: rnd(0, 9) }); flags.push({ m, west: x < 0, team, paint });
-  }
-
   // ---- cover on the board. Every obstacle is taller than a soldier, because every obstacle blocks sight.
   const foot = [], engines = [];
   for (const pr of PROPS) {
@@ -99,7 +64,7 @@ export async function buildWorld(renderer) {
   }
   await Promise.all([banner('azure', '#3d6fa8', -WX + .35, 5.2, -3.2, Math.PI / 2), banner('azure', '#3d6fa8', -WX + .35, 5.2, 3.4, Math.PI / 2), banner('vermillion', '#c23a2c', WX - .35, 5.2, -3.4, -Math.PI / 2), banner('vermillion', '#c23a2c', WX - .35, 5.2, 3.2, -Math.PI / 2), banner('vermillion', '#c23a2c', 11, 4.9, -WZ + .45, 0, 1.9, 4), banner('azure', '#3d6fa8', -11, 4.9, WZ - .45, Math.PI, 1.9, 4)]);
   for (let i = 0; i < 26; i++) rubble(rnd(-BOUNDS.x, BOUNDS.x), rnd(-BOUNDS.z, BOUNDS.z), 3, .5, .085);
-  for (const [k, l] of Object.entries(bins)) { const m = new THREE.Mesh(mergeGeometries(l), M[k]); if (!['warm', 'red'].includes(k)) { m.castShadow = true; m.receiveShadow = true; } scene.add(m); }
+  flush(M, ['warm', 'red']);
 
   // ---- dry grass tufts
   { const t = decal(128, 128, (g) => { for (let i = 0; i < 34; i++) { const x = 64 + rnd(-16, 16); g.strokeStyle = `hsl(${rnd(38, 62)},${rnd(18, 32)}%,${rnd(20, 42)}%)`; g.lineWidth = rnd(1, 2.6); g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + rnd(-8, 8), 70, x + rnd(-52, 52), rnd(8, 74)); g.stroke(); } });
@@ -107,20 +72,17 @@ export async function buildWorld(renderer) {
     for (let i = 0; i < n; i++) { const nearProp = i % 3 === 0, f = foot[i % foot.length]; nearProp ? o.position.set(f.x + rnd(-1.4, 1.4), 0, f.z + rnd(-1.4, 1.4)) : i % 3 === 1 ? o.position.set(rnd(-BOUNDS.x - 2, BOUNDS.x + 2), 0, (rnd() < .5 ? -1 : 1) * (BOUNDS.z + rnd(.2, 2.2))) : o.position.set(rnd(-BOUNDS.x, BOUNDS.x), 0, rnd(-BOUNDS.z, BOUNDS.z)); o.rotation.y = rnd(0, 6); o.scale.setScalar(rnd(.35, 1.05)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.receiveShadow = true; scene.add(im); }
 
   // ---- ground: paving, gravel, puddles that mirror the scene, and the hex overlay
-  const state = new Uint8Array(COLS * ROWS * 4), stateTex = new THREE.DataTexture(state, COLS, ROWS); stateTex.needsUpdate = true;
+  const marks = hexState();
   const aoTex = decal(512, 384, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); const k = w / (WX * 2); g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.72)'; for (const p of foot) { g.beginPath(); g.arc((p.x + WX) * k, (p.z + WX * .75) * k, 1.55 * k, 0, 7); g.fill(); } }); aoTex.colorSpace = THREE.NoColorSpace; aoTex.flipY = false;
   const mirror = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType }), mirrorCam = new THREE.PerspectiveCamera(), mirrorMat = new THREE.Matrix4();
-  const U = { tState: { value: stateTex }, tAO: { value: aoTex }, tRub: { value: tex('tx_rubble') }, tWet: { value: tex('tx_wet') }, tMirror: { value: mirror.texture }, mMirror: { value: mirrorMat }, uMirror: { value: 1 }, uTime: { value: 0 }, uTeam: { value: new THREE.Color('#35e6ee') }, uFoe: { value: new THREE.Color(1, .24, .16) }, uGrid: { value: 0 }, uTac: { value: 0 }, uOrigin: { value: new THREE.Vector2(OX, OZ) }, uAOs: { value: new THREE.Vector2(WX, WX * .75) } };
+  const U = { tState: { value: marks.map }, tAO: { value: aoTex }, tRub: { value: tex('tx_rubble') }, tWet: { value: tex('tx_wet') }, tMirror: { value: mirror.texture }, mMirror: { value: mirrorMat }, uMirror: { value: 1 }, uTime: { value: 0 }, uTeam: { value: new THREE.Color('#35e6ee') }, uFoe: { value: new THREE.Color(1, .24, .16) }, uGrid: { value: 0 }, uTac: { value: 0 }, uOrigin: { value: new THREE.Vector2(OX, OZ) }, uAOs: { value: new THREE.Vector2(WX, WX * .75) } };
   const gm = new THREE.MeshStandardMaterial({ map: tex('tx_pave'), normalMap: tex('nm_pave', { srgb: false }), roughness: .92, envMapIntensity: .5, normalScale: new THREE.Vector2(.9, .9) });
   gm.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec4 vM; uniform mat4 mMirror;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz; vM=mMirror*vec4(vW,1.);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vW; varying vec4 vM; uniform sampler2D tState,tAO,tRub,tWet,tMirror; uniform float uMirror,uTime,uGrid,uTac; uniform vec3 uTeam,uFoe; uniform vec2 uOrigin,uAOs; float gWet;
 ${NOISE}
-const float R=${HEX.toFixed(4)}, S3=1.7320508;
-vec2 hexAt(vec2 p){ p+=uOrigin; float q=p.x/(1.5*R); float r=p.y/(S3*R)-q*.5; float x=q,z=r,y=-x-z; float a=floor(x+.5),b=floor(y+.5),c=floor(z+.5); vec3 d=abs(vec3(a-x,b-y,c-z)); if(d.x>d.y&&d.x>d.z)a=-b-c; else if(d.y<=d.z)c=-a-b; return vec2(a,c+floor(a*.5)); }
-vec2 hexC(vec2 h){ return vec2(h.x*1.5*R,(h.y+mod(h.x,2.)*.5)*S3*R)-uOrigin; }
-vec4 stAt(vec2 h){ if(h.x<0.||h.y<0.||h.x>${COLS - 1}.||h.y>${ROWS - 1}.) return vec4(0.); return texture2D(tState,(h+.5)/vec2(${COLS}.,${ROWS}.)); }`)
+${hexCode()}`)
       .replace('#include <map_fragment>', `
  vec2 wp=vW.xz; float n1=fbm(wp*.16+3.), n2=fbm(wp*.55+9.); vec2 w2=mat2(.8,.6,-.6,.8)*wp;
  vec3 pv=mix(texture2D(map,wp/3.6).rgb,texture2D(map,w2/5.3+.37).rgb,smoothstep(.42,.56,n2)); vec3 rb=texture2D(tRub,wp/2.1).rgb; vec3 wt=texture2D(tWet,w2/4.).rgb;
@@ -133,16 +95,7 @@ vec4 stAt(vec2 h){ if(h.x<0.||h.y<0.||h.x>${COLS - 1}.||h.y>${ROWS - 1}.) return
       .replace('#include <opaque_fragment>', `
  outgoingLight=min(outgoingLight,vec3(1.3)); vec3 V=normalize(vViewPosition); float fr=pow(1.-clamp(dot(normal,V),0.,1.),3.5);
  if(uMirror>.5){ vec2 muv=vM.xy/vM.w; muv+=(vec2(vn(wp*2.4+uTime*.35),vn(wp*2.4-uTime*.3))-.5)*.012*gWet+(vec2(n2,n1)-.5)*.05*(1.-gWet); vec3 mr=texture2D(tMirror,clamp(muv,0.002,.998)).rgb; float k=mix(damp*.10,.92,gWet)*(.18+.82*fr); outgoingLight=mix(outgoingLight,mr,clamp(k,0.,1.)); }
- { vec2 h=hexAt(wp); vec4 st=stAt(h); vec2 lp=wp-hexC(h); float ap=R*S3*.5, best=-1.; vec2 bd=vec2(0.); for(int i=0;i<6;i++){ float a=float(i)*1.0471976+.5235988; vec2 d=vec2(cos(a),sin(a)); float t=dot(lp,d); if(t>best){best=t;bd=d;} }
-   float ed=ap-best, aa=fwidth(ed)+.004; vec4 nb=stAt(hexAt(hexC(h)+bd*ap*2.)); float dist=length(vViewPosition); float wd=1.+min(dist*.045,.7);
-   float line=1.-smoothstep(.018*wd,.018*wd+aa,ed); bool inb=h.x>=0.&&h.y>=0.&&h.x<=${COLS - 1}.&&h.y<=${ROWS - 1}.; float reach=step(.2,st.r), nreach=step(.2,nb.r); float rng=step(.2,st.b), nrng=step(.2,nb.b);
-   float rim=1.-smoothstep(.055*wd,.055*wd+aa,ed); float glow=exp(-ed*4.5); vec3 e=vec3(0.);
-   if(inb) e+=uTeam*line*uGrid*.22;
-   e+=uTeam*reach*(.012+line*.27+(1.-nreach)*(rim*1.1+glow*.22)); e+=uTeam*rng*(1.-nrng)*(rim*.75+glow*.10);
-   float path=step(.2,st.g)*(1.-step(.75,st.g)), sel=step(.75,st.g); float pulse=.75+.25*sin(uTime*5.);
-   e+=uTeam*path*(.13+line*.6); e+=uTeam*sel*(.22*pulse+(1.-smoothstep(.09,.09+aa,ed))*1.7*pulse+glow*.4);
-   vec3 en=uFoe; float foe=step(.75,st.a); e+=en*foe*(.10+(1.-smoothstep(.06,.06+aa,ed))*1.1+glow*.25);
-   outgoingLight+=e; }
+${hexMarks()}
 #include <opaque_fragment>`); };
   const pg = new THREE.PlaneGeometry(90, 80, 1, 1); { const u = pg.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * 25, u.getY(i) * 22); }
   const ground = new THREE.Mesh(pg, gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -177,8 +130,7 @@ void main(){vec3 n=normalize(d);vec2 p=n.xz/(max(n.y,0.)+.22);float a=fbm(p*1.1+
     const was = hide.map(o => o.visible); ground.visible = false; hide.forEach(o => o.visible = false); const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = clip; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); renderer.clippingPlanes = []; renderer.shadowMap.autoUpdate = sh; ground.visible = true; hide.forEach((o, i) => o.visible = was[i]);
   }
   return { scene, U, sun, ground, renderMirror, resizeMirror: (w, h) => mirror.setSize(w, h), sky, line,
-    banners(west, east) { for (const b of flags) { const t = b.west ? west : east; if (!t || t === b.team) continue; b.team = t; b.m.material.map.dispose(); b.m.material.map = b.paint(t); b.m.material.needsUpdate = true; } },
-    // kind: 'reach' | 'path' | 'sel' | 'range' | 'foe'
-    paint(fn) { state.fill(0); fn((c, r, kind) => { const i = idx(c, r) * 4; if (kind === 'reach') state[i] = 255; if (kind === 'path') state[i + 1] = 128; if (kind === 'sel') state[i + 1] = 255; if (kind === 'range') state[i + 2] = 255; if (kind === 'foe') state[i + 3] = 255; }); stateTex.needsUpdate = true; },
-    tick(t) { U.uTime.value = t; for (const f of flap) { for (let i = 0; i < f.p.count; i++) { const y = f.o[i * 3 + 1], k = (f.h / 2 - y) / f.h; f.p.array[i * 3 + 2] = Math.sin(t * 1.5 + y * 1.3 + f.o[i * 3] * 1.1 + f.k) * .14 * k; } f.p.needsUpdate = true; } } };
+    banners, reset() {}, fog: .0125, grain: .028, vignette: 1,
+    paint: marks.paint,
+    tick(t) { U.uTime.value = t; wave(t); } };
 }
