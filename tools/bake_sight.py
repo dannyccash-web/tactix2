@@ -35,8 +35,8 @@ for i in range(1, n):
         r += [m - k, int(f[k]) & 255, int(f[k]) >> 8]; k = m
     out.append(dict(x=round(x * CELL - 18, 4), z=round(z * CELL - 13.5, 4), w=int(w), h=int(h), d=b64(r))); print('obstacle', [round(v, 2) for v in (x * CELL - 18, z * CELL - 13.5, w * CELL, h * CELL)])
 M = {}
-for t in ('azure', 'verm'):
-    for u in ('infantry', 'sniper', 'elite' if t == 'azure' else 'grenadier'):
+for t, l in (('azure', ('infantry', 'sniper', 'elite')), ('verm', ('infantry', 'sniper', 'grenadier')), ('xyr', ('infantry', 'sniper', 'shock_trooper'))):
+    for u in l:
         s = cv2.imread(f'{R}/assets/spr_{t}_{u}.webp', -1)[..., 3] > 107
         M[f'{t}_{u}'] = {f: b64(np.packbits(s[f // 4 * 576:f // 4 * 576 + 576, f % 4 * 768:f % 4 * 768 + 768].reshape(48, 12, 64, 12).mean((1, 3)) > .5)) for f in (0, 3, 5, 10)}
 open(R + '/src/sightdata.js', 'w').write('// Made by tools/bake_sight.py. Do not edit by hand.\nexport const CELL = %s;\nexport const TALL = %s;\nexport const SHAPES = "%s";\nexport const OBSTACLES = %s;\nexport const MASKS = %s;\n' % (CELL, TALL, b64(prof.astype(np.uint8)), json.dumps(out), json.dumps(M))); print(os.path.getsize(R + '/src/sightdata.js') // 1024, 'KB')

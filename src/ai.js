@@ -1,13 +1,15 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
 import { UNITS, MED_PACK } from './data.js';
-import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen } from './rules.js';
+import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
-const worth = (s, u, t, c, r) => { const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg)) : 0; };
+// a stun is worth about what the target would have done with the turn it loses
+const daze = (u, t, q) => (stuns(u, q.d) && !t.stunned && q.dmg < t.hp ? 1.2 + UNITS[t.type].cost * .3 : 0);
+const worth = (s, u, t, c, r) => { const q = shot(s, u, t, c, r); return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q)) : 0; };
 const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)));
 // expected damage the other side could deal to u on this tile without moving
-const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
+const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(alive(s, other(u.side)).length || 1);
 function field(c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
   for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }

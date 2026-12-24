@@ -1,8 +1,8 @@
 import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL } from './data.js';
 // every accent colour comes from these, so picking a team recolours the interface: yours first, the other side second
-const HUES = { azure: ['#35e6ee', '53,230,238', '16,84,92', '6,30,34'], vermillion: ['#ff5d47', '255,93,71', '104,34,26', '44,14,12'] };
+const HUES = { azure: ['#35e6ee', '53,230,238', '16,84,92', '6,30,34'], vermillion: ['#ff5d47', '255,93,71', '104,34,26', '44,14,12'], xyrlox: ['#b97cff', '185,124,255', '62,34,98', '24,13,40'] };
 export const hue = t => HUES[t][0];
-export function theme(t = 'azure') { const r = document.documentElement.style, a = HUES[t], b = HUES[t === 'azure' ? 'vermillion' : 'azure']; for (const [k, v] of [['--cy', a[0]], ['--c1', a[1]], ['--dk', a[2]], ['--dk2', a[3]], ['--rd', b[0]], ['--c2', b[1]]]) r.setProperty(k, v); }
+export function theme(t = 'azure', foe = t === 'azure' ? 'vermillion' : 'azure') { const r = document.documentElement.style, a = HUES[t], b = HUES[foe]; for (const [k, v] of [['--cy', a[0]], ['--c1', a[1]], ['--dk', a[2]], ['--dk2', a[3]], ['--rd', b[0]], ['--c2', b[1]]]) r.setProperty(k, v); }
 export const $ui = () => document.getElementById('ui');
 export function h(tag, o = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) { if (v == null || v === false) continue; if (k === 'style') Object.assign(e.style, v); else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
 export const at = (x, y, w, hh) => ({ position: 'absolute', left: x + 'px', top: y + 'px', ...(w != null && { width: w + 'px' }), ...(hh != null && { height: hh + 'px' }) });
@@ -19,6 +19,7 @@ export const ICON = {
   sniper: S('<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="10"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/></g><circle cx="16" cy="16" r="1.800" fill="currentColor"/>'),
   elite: S('<path fill="currentColor" d="m16 2 2 7v19l-2 3-2-3V9ZM2 8l10 7v4L6.500 16ZM30 8l-10 7v4l5.500-3ZM7 18l5 3v4ZM25 18l-5 3v4Z"/>'),
   grenadier: '<svg viewBox="696.500 696 48 48"><g fill="currentColor"><path d="M734.320 720.690l-7.550-12.970c-.45-.78-1.290-1.260-2.190-1.260h-14.910c-.48 0-.77.53-.51.93l2.520 3.930h.06v5.590c-4.380 2.210-7.390 6.740-7.390 11.980 0 7.410 6.010 13.420 13.420 13.420s13.420-6.010 13.420-13.420c0-5.240-3.010-9.770-7.390-11.980v-5.590h.84l6.570 10.820c.5.82.81 1.740.91 2.700l1.020 9.540c.04.34.53.34.57 0l1.140-11.230c.09-.85-.1-1.710-.53-2.450Z"/><path d="M718.930 704.910c-.03-.25-.06-.5-.06-.76 0-3.160 2.570-5.730 5.730-5.730s5.730 2.570 5.730 5.730c0 1.520-.6 2.900-1.570 3.930l.81 1.390c1.420-1.330 2.320-3.220 2.320-5.320 0-4.020-3.270-7.290-7.290-7.290s-7.290 3.270-7.290 7.290c0 .26.010.51.040.76h1.570Z"/></g></svg>',
+  shock_trooper: S('<path fill="currentColor" d="M19 1 6 18h8l-3 13 15-19h-8.500Z"/>'),
   med: S('<path fill="currentColor" fill-rule="evenodd" d="M5 5h22l2 2v18l-2 2H5l-2-2V7Zm8.500 5v3.500H10v5h3.500V22h5v-3.500H22v-5h-3.500V10Z"/>'),
   lock: S('<path fill="currentColor" fill-rule="evenodd" d="M9 13V9.500a7 7 0 0 1 14 0V13h2v15H7V13Zm3 0h8V9.500a4 4 0 0 0-8 0Zm2.700 7.500V24h2.600v-3.500a2.300 2.300 0 1 0-2.600 0Z"/>'),
   check: S('<path fill="none" stroke="currentColor" stroke-width="4" d="m5 17 7 7L27 8"/>'),
@@ -43,7 +44,7 @@ export function settingsBody(onChange = () => {}) {
 }
 export const rulesBody = () => h('div', { class: 'rules', html: `<div>
 <section><h3>TURNS</h3><p><b>One soldier at a time, alternating sides.</b> Your first soldier goes, then the enemy's first, then your second, and so on down each roster.</p><p>On a soldier's turn, move up to their speed and make <b>one attack</b>, in any order. You can move, shoot, then move again.</p></section>
-<section><h3>COMBAT</h3><p>You can attack any enemy you have a clear shot at. Obstacles block shots, and so do other soldiers on either side.</p><p><b>An adjacent target is always hit, for full damage.</b> Both fall with distance. Snipers hold up best; Elites lose damage fastest.</p><p><b>Accuracy</b> is how well a shot holds up over distance. <b>Evasiveness</b> makes a soldier harder to hit from a distance. <b>Toughness</b> cuts the damage of every hit, even up close.</p><p><b>A Grenadier's hit also does 2 damage to every enemy next to the target.</b> Aim at any soldier to see their stats.</p></section>
+<section><h3>COMBAT</h3><p>You can attack any enemy you have a clear shot at. Obstacles block shots, and so do other soldiers on either side.</p><p><b>An adjacent target is always hit, for full damage.</b> Both fall with distance. Snipers hold up best; Elites lose damage fastest.</p><p><b>Accuracy</b> is how well a shot holds up over distance. <b>Evasiveness</b> makes a soldier harder to hit from a distance. <b>Toughness</b> cuts the damage of every hit, even up close.</p><p><b>A Grenadier's hit also does 2 damage to every enemy next to the target.</b> <b>A Shock Trooper's hit stuns:</b> the target loses their next turn. Aim at any soldier to see their stats.</p></section>
 </div><div>
 <section><h3>MED PACK</h3><p>Restores 5 HP to the soldier whose turn it is. Using one is free: they can still move and attack.</p></section>
 <section><h3>WIN</h3><p>Eliminate the enemy squad.</p></section>

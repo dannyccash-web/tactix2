@@ -16,14 +16,16 @@ export const UNITS = {
   elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, acc: 7, evade: 5, tough: 2, dmg: [[1, 8], [2, 6], [3, 4], [5, 3], [99, 2]], hp: 12, best: 4, shots: 1 },
   // splash: a hit also does this much to every enemy on a hex next to the target.
   grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, acc: 4, evade: 6, tough: 3, dmg: [[2, 6], [5, 5], [99, 2]], hp: 13, best: 2, shots: 1, splash: 2 },
+  // stun: a hit also costs the target their next turn (true), or only from up to this many hexes away. Nobody is stunned twice over.
+  // Tuned December 24, 2026 from the draft (Toughness 3, HP 12, 8 damage adjacent): with those, his squads won 86% of simulated matches.
+  shock_trooper: { id: 'shock_trooper', name: 'SHOCK TROOPER', cost: 7, speed: 5, acc: 1, evade: 5, tough: 2, dmg: [[1, 6], [2, 4], [3, 3], [99, 2]], hp: 10, best: 1, shots: 1, stun: true },
 };
 
 // Draft soldiers for the locked teams. Nothing uses these yet. Many are stronger than their Azure and Vermillion counterparts and
-// all of them cost more, so 15 points buys fewer. Phlox shares the Infantry and Sniper above.
-// effect: stun = target loses their next turn. poison = 1 damage at the start of each turn until a med pack. fire and acid = 3 damage at
+// all of them cost more, so 15 points buys fewer. (The Xyrlox Shock Trooper, above, started here.)
+// effect: poison = 1 damage at the start of each turn until a med pack. fire and acid = 3 damage at
 // the start of the target's next turn. firestorm = 3 damage at once to enemies next to the target. Effects ignore Toughness.
 export const LOCKED_UNITS = {
-  shock_trooper: { team: 'phlox',  name: 'SHOCK TROOPER', cost: 7, speed: 5, acc: 1, evade: 5, tough: 3, dmg: [[1, 8], [2, 5], [3, 3], [99, 2]], hp: 12, best: 1, effect: 'stun' },
   slasher:       { team: 'virent', name: 'SLASHER',       cost: 3, speed: 6, acc: 2, evade: 2, tough: 2, dmg: [[2, 5], [6, 3], [99, 2]], hp: 9, best: 1, effect: 'poison' },
   assassin:      { team: 'virent', name: 'ASSASSIN',      cost: 5, speed: 3, acc: 9, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 11, best: 6, effect: 'poison' },
   acid_reign:    { team: 'virent', name: 'ACID REIGN',    cost: 8, speed: 5, acc: 3, evade: 5, tough: 5, dmg: [[1, 8], [2, 6], [4, 5], [6, 3], [99, 2]], hp: 14, best: 3, effect: 'acid' },
@@ -37,14 +39,19 @@ export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 5 };
 export const TEAMS = {
   azure:      { id: 'azure',      name: 'AZURE',      color: '#35e6ee', units: ['infantry', 'sniper', 'elite'], focus: 'SPEED',  blurb: 'Rapid movement and precision.', playable: true },
   vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', units: ['infantry', 'sniper', 'grenadier'], focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true },
-  phlox:      { id: 'phlox',      name: 'PHLOX',      color: '#9b59d4', playable: false, note: 'PLAY TO UNLOCK' },
+  xyrlox:     { id: 'xyrlox',     name: 'XYRLOX',     color: '#b97cff', units: ['infantry', 'sniper', 'shock_trooper'], focus: 'CONTROL', blurb: 'Relic tech that stops the enemy cold.', playable: true },
   magma:      { id: 'magma',      name: 'MAGMA',      color: '#f08a2c', playable: false, note: 'PLAY TO UNLOCK' },
   virent:     { id: 'virent',     name: 'VIRENT',     color: '#5fd35a', playable: false, note: 'PLAY TO UNLOCK' },
 };
-export const TEAM_ORDER = ['azure', 'vermillion', 'phlox', 'magma', 'virent'];
+export const TEAM_ORDER = ['azure', 'vermillion', 'xyrlox', 'magma', 'virent'];
+export const PLAYABLE = TEAM_ORDER.filter(t => TEAMS[t].playable);
+// the short name each team's art files use: spr_azure_sniper, por_verm_infantry, full_xyr_shock_trooper...
+export const ART = { azure: 'azure', vermillion: 'verm', xyrlox: 'xyr' };
+// Azure always starts on the west side of Sector A-3 and Vermillion on the east. Xyrlox takes whichever side its enemy leaves.
+export const startsWest = (team, foe) => team === 'azure' || (team === 'xyrlox' && foe === 'vermillion');
 
 // Enemy squads by team. Each costs 15 points, the same budget the player gets. Order is turn order: Elites go third, since one
-// who runs ahead of his squad gets shot down.
+// who runs ahead of his squad gets shot down. The enemy is one of the other playable teams, picked at random each match.
 export const ENEMY_SQUADS = {
   azure: [
     { units: ['sniper', 'infantry', 'elite', 'infantry', 'infantry'], meds: 0 },
@@ -59,6 +66,13 @@ export const ENEMY_SQUADS = {
     { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
     { units: ['grenadier', 'grenadier', 'infantry'], meds: 1 },
     { units: ['grenadier', 'sniper', 'sniper'], meds: 1 },
+  ],
+  xyrlox: [
+    { units: ['sniper', 'shock_trooper', 'infantry', 'infantry'], meds: 0 },
+    { units: ['infantry', 'shock_trooper', 'infantry', 'infantry', 'infantry'], meds: 0 },
+    { units: ['sniper', 'sniper', 'infantry', 'infantry', 'infantry'], meds: 1 },
+    { units: ['shock_trooper', 'shock_trooper'], meds: 1 },
+    { units: ['sniper', 'infantry', 'shock_trooper'], meds: 2 },
   ],
 };
 export const FIRST_SQUAD = 0; // the opening match always uses the balanced squad

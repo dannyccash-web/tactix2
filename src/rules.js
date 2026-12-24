@@ -1,5 +1,5 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
-import { UNITS, MED_PACK, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT } from './data.js';
+import { UNITS, MED_PACK, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
 import { COLS, ROWS, BLOCKED, SPAWNS } from './level.js'; import { look, lineOfSight } from './sight.js';
 export { lineOfSight };
 
@@ -31,10 +31,10 @@ const makeUnit = (type, side, team, [col, row], n) => {
 };
 // Turns alternate: player's 1st soldier, enemy's 1st, player's 2nd, enemy's 2nd... Each side works down its own
 // roster, skips the fallen, and starts again from the top.
-export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', rng = Math.random }) {
-  const foe = team === 'azure' ? 'vermillion' : 'azure', home = team === 'azure' ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
+export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', foe = team === 'azure' ? 'vermillion' : 'azure', rng = Math.random }) {
+  const west = startsWest(team, foe), home = west ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
   const s = {
-    teams: { player: team, enemy: foe },
+    teams: { player: team, enemy: foe, west: west ? team : foe, east: west ? foe : team },
     side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
     meds: { player: meds, enemy: enemyMeds },
     units: [
@@ -101,6 +101,8 @@ export function shot(s, u, t, c = u.col, r = u.row) {
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
+// whether a hit from this far away also stuns
+export const stuns = (u, d) => { const k = UNITS[u.type].stun; return k === true || d <= (k || 0); };
 // enemies next to the target, who a grenade also catches
 export const splashed = (s, u, t) => (UNITS[u.type].splash ? alive(s, t.side).filter(x => x !== t && distance(x.col, x.row, t.col, t.row) === 1) : []);
 export function attack(s, u, t) {
@@ -110,13 +112,16 @@ export function attack(s, u, t) {
   s.acted = true; s.quiet = 0;
   const dealt = hit ? Math.min(t.hp, q.dmg) : 0;
   t.hp -= dealt;
-  const killed = t.hp <= 0, splash = hit ? splashed(s, u, t).map(x => { const n = Math.min(x.hp, toughen(UNITS[u.type].splash, x.tough)); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) : [], downs = +killed + splash.filter(x => x.killed).length;
+  const killed = t.hp <= 0, stunned = hit && !killed && stuns(u, q.d) && !t.stunned; if (stunned) t.stunned = true;
+  const splash = hit ? splashed(s, u, t).map(x => { const n = Math.min(x.hp, toughen(UNITS[u.type].splash, x.tough)); x.hp -= n; return { unit: x, dealt: n, killed: x.hp <= 0 }; }) : [], downs = +killed + splash.filter(x => x.killed).length;
   if (u.side === 'player') {
     s.tally.shots++; if (hit) s.tally.hits++; s.tally.kills += downs; s.tally.damage += splash.reduce((n, x) => n + x.dealt, dealt);
   } else s.tally.lost += downs;
   if (!alive(s, t.side).length) { s.winner = u.side; s.over = true; }
-  return { roll, chance: q.hit, d: q.d, hit, dealt, killed, splash };
+  return { roll, chance: q.hit, d: q.d, hit, dealt, killed, splash, stunned };
 }
+// A stunned soldier's turn comes round as usual, but they lose it. True (and the stun wears off) when that's the active soldier now.
+export function wakes(s) { const u = s.active; if (!u || !u.stunned || s.over) return false; u.stunned = false; return true; }
 // Power-ups don't use the turn's action: use them before or after attacking, as many as you have.
 export const canHeal = (s, u) => u === s.active && !s.over && s.meds[u.side] > 0 && u.hp < u.maxHp;
 export function heal(s, u) {

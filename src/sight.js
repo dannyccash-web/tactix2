@@ -1,6 +1,6 @@
 // What one soldier can see of another. Works from the same shapes the player sees: the real obstacle models cut into small blocks
 // and the solid pixels of each soldier's sprite. Anything transparent hides nothing.
-import { CELL, TALL, SHAPES, OBSTACLES, MASKS } from './sightdata.js'; import { COLS, center } from './level.js';
+import { CELL, TALL, SHAPES, OBSTACLES, MASKS } from './sightdata.js'; import { COLS, center } from './level.js'; import { ART } from './data.js';
 export const EYE = 1.68;
 const PX = 1.86 / 539, FEET = 557, W = 64, H = 48, STEP = 12 * PX; // a sprite cell is 768 x 576 pixels, sampled every 12 (about 4 cm)
 const ENOUGH = 1; // samples (about 4 x 4 cm each) that must show before a soldier counts as visible
@@ -10,8 +10,7 @@ const bits = raw(SHAPES), UP = TALL / 64, spans = []; // for each kind of column
 for (let i = 0; i < bits.length; i += 8) { const l = []; let a = -1; for (let k = 0; k <= 64; k++) { const on = k < 64 && bits[i + (k >> 3)] >> (7 - (k & 7)) & 1; if (on && a < 0) a = k; if (!on && a >= 0) { l.push(a * UP, k * UP); a = -1; } } spans.push(l); }
 const props = OBSTACLES.map(p => { const r = raw(p.d), d = new Uint16Array(p.w * p.h); let k = 0; for (let i = 0; i < r.length; i += 3) { d.fill(r[i + 1] | r[i + 2] << 8, k, k + r[i]); k += r[i]; } return { ...p, d, x1: p.x + p.w * CELL, z1: p.z + p.h * CELL }; });
 const masks = new Map(); for (const [k, f] of Object.entries(MASKS)) for (const [n, s] of Object.entries(f)) { const b = raw(s), m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = b[i >> 3] >> (7 - (i & 7)) & 1; masks.set(k + n, m); }
-const TEAM = { azure: 'azure', vermillion: 'verm' };
-const maskOf = (u, frame) => masks.get(`${TEAM[u.team] || 'azure'}_${u.type}${frame}`);
+const maskOf = (u, frame) => masks.get(`${ART[u.team] || 'azure'}_${u.type}${frame}`);
 
 const NONE = [];
 export const columnAt = (x, z) => { for (const p of props) if (x >= p.x && x < p.x1 && z >= p.z && z < p.z1) return spans[p.d[((z - p.z) / CELL | 0) * p.w + ((x - p.x) / CELL | 0)]]; return NONE; };

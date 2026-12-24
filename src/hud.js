@@ -1,4 +1,4 @@
-import { h, hue, frame, button, img, icon } from './ui.js'; import { COLS, ROWS, PROPS } from './level.js'; import { tilePos, BOUNDS } from './world.js'; import { TACTICAL, UNITS } from './data.js'; import { idx } from './rules.js';
+import { h, hue, frame, button, img, icon } from './ui.js'; import { COLS, ROWS, PROPS } from './level.js'; import { tilePos, BOUNDS } from './world.js'; import { TACTICAL, UNITS, ART } from './data.js'; import { idx } from './rules.js';
 // Bars compare a soldier with the best of any type. Damage is what they deal at their best range.
 const power = t => Math.max(...UNITS[t].dmg.map(d => d[1])), best = f => Math.max(...Object.keys(UNITS).map(f)), TOP = { speed: best(t => UNITS[t].speed), damage: best(power), acc: best(t => UNITS[t].acc), evade: best(t => UNITS[t].evade), tough: best(t => UNITS[t].tough) };
 const cells = u => Array.from({ length: u.maxHp }, (_, i) => h('i', { class: i < u.hp ? 'on' : '' }));
@@ -6,7 +6,7 @@ const CY = 'var(--cy)', RD = 'var(--rd)';
 const place = (e, s) => { Object.assign(e.style, { position: 'absolute' }, s); return e; };
 export class HUD {
   constructor(host, on, teams) {
-    this.on = on; this.mine = hue(teams.player); this.foe = hue(teams.enemy); this.art = { player: teams.player === 'azure' ? 'por_azure_' : 'por_verm_', enemy: teams.enemy === 'azure' ? 'por_azure_' : 'por_verm_' }; const S = this.root = h('div', { class: 'hud' }); host.append(S);
+    this.on = on; this.mine = hue(teams.player); this.foe = hue(teams.enemy); this.art = { player: `por_${ART[teams.player]}_`, enemy: `por_${ART[teams.enemy]}_` }; const S = this.root = h('div', { class: 'hud' }); host.append(S);
     this.world = h('div', { class: 'wl' }); this.scope = h('div', { class: 'scope', html: '<svg viewBox="-100 -100 200 200"><g stroke="#071014" stroke-width=".5" fill="none"><circle r="98" stroke-width="3"/><path d="M-98 0H-6M6 0H98M0-98V-6M0 6V98"/><path stroke-width="1.600" d="M-98 0H-46M46 0H98M0 46V98"/><path d="M-3 12H3M-2 20H2M-3 28H3M-2 36H2M12-2V2M20-3V3M28-2V2M36-3V3M-12-2V2M-20-3V3M-28-2V2M-36-3V3"/></g><circle r=".9" fill="#ff4a35"/></svg>' });
     this.cross = h('div', { class: 'cross', html: '<i></i><i></i><i></i><i></i><u></u>' }); this.hitm = h('div', { class: 'hitm', html: '<i></i><i></i><i></i><i></i>' }); this.vig = h('div', { class: 'vig' }); this.feed = h('div', { class: 'feed' }); this.hint = h('div', { class: 'hint' });
     this.pipsA = h('span', { class: 'pips' }); this.pipsB = h('span', { class: 'pips en' }); this.turn = h('b', {}, ''); this.phase = h('span', {}, '');
@@ -35,9 +35,9 @@ export class HUD {
   center({ badge, label, main, chip, tone }) { const k = [badge, label, main, chip, tone].join('|'); if (k === this.ck) return; this.ck = k; this.bn.textContent = badge; this.bl.textContent = label; this.main.innerHTML = main; this.chipT.textContent = chip; this.chip.className = 'chip ' + (tone || ''); }
   buttons({ end, hot, view }) { const k = [end, hot, view].join(); if (k === this.bk) return; this.bk = k; this.b1.disabled = !end; this.b1.classList.toggle('hot', !!hot); if (this.b2) this.b2.querySelector('.lb').textContent = view; }
   // pop-up for whichever soldier is under the reticle: who they are, their HP, and three bars
-  card(u, p) { const e = this.cardE; if (!u || !p) { if (this.cu) { this.cu = null; e.className = 'card'; } return; } const k = u.id + u.hp;
+  card(u, p) { const e = this.cardE; if (!u || !p) { if (this.cu) { this.cu = null; e.className = 'card'; } return; } const k = u.id + u.hp + (u.stunned ? 's' : '');
     if (this.ckk !== k) { this.ckk = k; const bar = (n, v, max) => h('div', { class: 'br', 'aria-label': `${n} ${v} of ${max}` }, h('span', {}, n), h('i', {}, h('u', { style: { width: v / max * 100 + '%' } })));
-      e.replaceChildren(h('div', { class: 'hd' }, img(this.art[u.side] + u.type), h('div', {}, h('b', {}, u.name), h('div', { class: 'chp' }, ...cells(u)), h('small', {}, `${u.hp} / ${u.maxHp} HP`))),
+      e.replaceChildren(h('div', { class: 'hd' }, img(this.art[u.side] + u.type), h('div', {}, h('b', { class: u.name.length > 10 ? 'long' : null }, u.name), h('div', { class: 'chp' }, ...cells(u)), h('small', {}, `${u.hp} / ${u.maxHp} HP`, u.stunned ? h('em', { class: 'stn' }, 'STUNNED') : null))),
         h('div', { class: 'brs' }, bar('SPEED', u.speed, TOP.speed), bar('ACCURACY', u.acc, TOP.acc), bar('EVASIVENESS', u.evade, TOP.evade), bar('TOUGHNESS', u.tough, TOP.tough), bar('DAMAGE', power(u.type), TOP.damage))); }
     const W = innerWidth / (Math.min(innerWidth / 1672, innerHeight / 941)), H = innerHeight / Math.min(innerWidth / 1672, innerHeight / 941), w = 296, hh = e.offsetHeight || 210; let x = p.x - p.w / 2 - 26 - w; if (x < 14) x = p.x + p.w / 2 + 26; e.style.transform = `translate(${Math.min(W - w - 14, x)}px,${Math.max(104, Math.min(H - hh - 224, p.y + Math.min(p.hh, 300) / 2 - hh / 2))}px)`; if (this.cu !== u) { this.cu = u; e.className = 'card on ' + (u.side === 'enemy' ? 'en' : ''); } }
   // floating tag over a soldier: brackets when targeted, HP always

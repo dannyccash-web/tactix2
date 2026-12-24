@@ -49,3 +49,7 @@ button.tcard:not(.on):hover .pt{filter:brightness(1)}.tinfo .tn{gap:24px}.tinfo 
 button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,8,10,.9) 4%,rgba(4,8,10,.62) 30%,transparent 58%)}.tcard .nm,.tcard>.fr{z-index:1}
 .hero .kit{bottom:6px;width:430px;filter:brightness(1.2) contrast(1.04) drop-shadow(0 10px 12px rgba(0,0,0,.65));animation:in .3s}.hero .refl.kit{top:870px;bottom:auto;filter:blur(3px)}
 .mcard.on .pic img{object-position:50% 15%}
+.pop.stun{font-size:40px;letter-spacing:3px;color:#e2c6ff;-webkit-text-stroke:0;text-shadow:0 0 16px rgba(185,124,255,.95),0 2px 8px #000}
+.card .hd small .stn{margin-left:10px;font-style:normal;color:#d9b3ff;letter-spacing:1.5px}
+.card .hd b.long{font-size:25px}
+.ucard b.long{font-size:29px;top:24px;letter-spacing:0}.ustats h2.long{font-size:27px}

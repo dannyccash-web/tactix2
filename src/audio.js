@@ -1,8 +1,8 @@
-// Interface and weapon sounds are Danny's own files (assets/snd_*.mp3). So is the music, streamed from
+// Interface and weapon sounds are Danny's own files (assets/snd_*.mp3; the Shock Trooper's is snd_electricity.mp3, from tactix_electricity.mp3). So is the music, streamed from
 // assets/Tactix_Theme.mp3 (menus), Tactix_Battle.mp3 (matches), Tactix_Win.mp3 and Tactix_Loss.mp3 (results). Ricochet and death come from Tactix v1. Wind, impacts and the other small cues are synthesised here.
 import { bytes } from './assets.js';
 // at = seconds of near-silence to skip at the start of the file, so the sound lands on the click or muzzle flash
-const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 }, grenade_launcher: { g: .8, at: .035 } };
+const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 }, grenade_launcher: { g: .8, at: .035 }, electricity: { g: .85, at: .03 } };
 // Danny's running loop: when each footfall lands, in seconds. The soldiers' feet change on these.
 const RUN = { g: .95, steps: [.1, .4, .66, .96, 1.22, 1.52, 1.82, 2.12, 2.42, 2.74, 3.04, 3.36, 3.68, 4, 4.28, 4.56, 4.74], loop: 5.04, lead: .05 }; let runner = null;
 // when each round in assault_rifle.mp3 goes off, in seconds; the muzzle flashes follow it
@@ -11,7 +11,7 @@ let ctx, master, sfx, ui, noise, wind, live = false; const buf = {}, vol = { mus
 function init() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C || ctx) return; ctx = new C(); master = ctx.createDynamicsCompressor(); master.connect(ctx.destination); sfx = ctx.createGain(); ui = ctx.createGain(); sfx.gain.value = ui.gain.value = vol.sfx; sfx.connect(master); ui.connect(master);
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  for (const n of ['snd_select', 'snd_click', 'snd_sniper', 'snd_assault_rifle', 'snd_pistol', 'snd_grenade_launcher', 'snd_running', 'sfx_ricochet', 'sfx_death']) ctx.decodeAudioData(bytes(n)).then(b => buf[n.slice(4)] = b).catch(e => console.error('sound', n, e));
+  for (const n of ['snd_select', 'snd_click', 'snd_sniper', 'snd_assault_rifle', 'snd_pistol', 'snd_grenade_launcher', 'snd_electricity', 'snd_running', 'sfx_ricochet', 'sfx_death']) ctx.decodeAudioData(bytes(n)).then(b => buf[n.slice(4)] = b).catch(e => console.error('sound', n, e));
 }
 init(); // decoded up front so the very first click is heard
 export function unlock() { if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); live = true; if (track?.paused && !held) start(track); }

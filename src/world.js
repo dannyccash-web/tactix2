@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texture, image } from './assets.js';
 import { COLS, ROWS, PROPS, HEX, STEP_X, STEP_Z, OX, OZ } from './level.js';
-import { idx } from './rules.js';
+import { idx } from './rules.js'; import { PLAYABLE } from './data.js';
 import { suvBody, suvDark, ENGINE, engineSmoke } from './suv.js';
 
 export { HEX, STEP_X, STEP_Z };
@@ -53,11 +53,13 @@ export async function buildWorld(renderer) {
   const stencil = txt => decal(512, 512, (g, w, h) => { g.fillStyle = 'rgba(205,205,196,.8)'; g.font = '700 250px Rajdhani,sans-serif'; g.textAlign = 'center'; g.fillText(txt, w / 2, 250); for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(20 + i * 100, 480); g.lineTo(80 + i * 100, 340); g.lineTo(130 + i * 100, 340); g.lineTo(70 + i * 100, 480); g.fill(); } wear(g, w, h); });
   const plane = (t, w, h, m, o = {}) => { const k = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMapIntensity: .4, ...o })); k.applyMatrix4(m); k.receiveShadow = true; scene.add(k); return k; };
   const flap = [];
+  // Banners show whichever team starts on their side of the sector, so they're repainted for each match (see banners() below)
+  const flags = [], logos = {}, TINT = { azure: '#3d6fa8', vermillion: '#c23a2c', xyrlox: '#6a44a6' };
   async function banner(team, tint, x, y, z, ry, w = 2.4, h = 5) {
-    const [f, l] = await Promise.all([image('tx_fabric'), image('logo_' + team)]);
-    const t = decal(384, 800, (g, W, H) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * .86); g.lineTo(W / 2, H); g.lineTo(0, H * .86); g.clip(); g.filter = 'grayscale(1) brightness(2.6) contrast(1.15)'; g.drawImage(f, 0, 0, W, W); g.drawImage(f, 0, W, W, W); g.drawImage(f, 0, 2 * W, W, W); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = .85; g.filter = 'grayscale(1) brightness(2.1)'; const s = W * .62; g.drawImage(l, (W - s) / 2, H * .3, s, s * l.height / l.width); g.filter = 'none'; g.globalAlpha = 1; });
-    const g = new THREE.PlaneGeometry(w, h, 10, 20), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, roughness: .95, envMapIntensity: .4 }));
-    m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; scene.add(m); flap.push({ p: g.attributes.position, o: g.attributes.position.array.slice(), h, k: rnd(0, 9) });
+    const f = await image('tx_fabric'); await Promise.all(PLAYABLE.map(async n => { logos[n] = await image('logo_' + n); }));
+    const paint = n => { const l = logos[n]; tint = TINT[n]; return decal(384, 800, (g, W, H) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * .86); g.lineTo(W / 2, H); g.lineTo(0, H * .86); g.clip(); g.filter = 'grayscale(1) brightness(2.6) contrast(1.15)'; g.drawImage(f, 0, 0, W, W); g.drawImage(f, 0, W, W, W); g.drawImage(f, 0, 2 * W, W, W); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = .85; g.filter = 'grayscale(1) brightness(2.1)'; const s = W * .62; g.drawImage(l, (W - s) / 2, H * .3, s, s * l.height / l.width); g.filter = 'none'; g.globalAlpha = 1; }); };
+    const g = new THREE.PlaneGeometry(w, h, 10, 20), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paint(team), alphaTest: .5, side: THREE.DoubleSide, roughness: .95, envMapIntensity: .4 }));
+    m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; scene.add(m); flap.push({ p: g.attributes.position, o: g.attributes.position.array.slice(), h, k: rnd(0, 9) }); flags.push({ m, west: x < 0, team, paint });
   }
 
   // ---- cover on the board. Every obstacle is taller than a soldier, because every obstacle blocks sight.
@@ -175,6 +177,7 @@ void main(){vec3 n=normalize(d);vec2 p=n.xz/(max(n.y,0.)+.22);float a=fbm(p*1.1+
     const was = hide.map(o => o.visible); ground.visible = false; hide.forEach(o => o.visible = false); const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = clip; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); renderer.clippingPlanes = []; renderer.shadowMap.autoUpdate = sh; ground.visible = true; hide.forEach((o, i) => o.visible = was[i]);
   }
   return { scene, U, sun, ground, renderMirror, resizeMirror: (w, h) => mirror.setSize(w, h), sky, line,
+    banners(west, east) { for (const b of flags) { const t = b.west ? west : east; if (!t || t === b.team) continue; b.team = t; b.m.material.map.dispose(); b.m.material.map = b.paint(t); b.m.material.needsUpdate = true; } },
     // kind: 'reach' | 'path' | 'sel' | 'range' | 'foe'
     paint(fn) { state.fill(0); fn((c, r, kind) => { const i = idx(c, r) * 4; if (kind === 'reach') state[i] = 255; if (kind === 'path') state[i + 1] = 128; if (kind === 'sel') state[i + 1] = 255; if (kind === 'range') state[i + 2] = 255; if (kind === 'foe') state[i + 3] = 255; }); stateTex.needsUpdate = true; },
     tick(t) { U.uTime.value = t; for (const f of flap) { for (let i = 0; i < f.p.count; i++) { const y = f.o[i * 3 + 1], k = (f.h / 2 - y) / f.h; f.p.array[i * 3 + 2] = Math.sin(t * 1.5 + y * 1.3 + f.o[i * 3] * 1.1 + f.k) * .14 * k; } f.p.needsUpdate = true; } } };

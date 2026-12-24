@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2, first playable: Azure or Vermillion squad, Melee, one level (Sector A-3).
+Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, one level (Sector A-3). Each match puts you against one of the other two teams.
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -27,7 +27,7 @@ Then rebuild `index.html` (needs Node 20 or later):
     npm run build
     npm test
 
-`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art; their paths point at the working folder used at the time, so adjust them before re-running.
+`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`); their paths point at the working folder used at the time, so adjust them before re-running.
 
 The overhead tactical view is switched off for now. Set `TACTICAL` to `true` at the end of `src/data.js` to bring it back.
 
