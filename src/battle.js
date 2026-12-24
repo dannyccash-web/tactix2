@@ -58,7 +58,7 @@ export class Battle {
   flight(m, z, a, d) { let k = travel(m, z); const L = Math.hypot(z.x - m.x, z.z - m.z), fx = (z.x - m.x) / L, fz = (z.z - m.z) / L; for (const x of this.sol) { if (x === a || x === d || x.unit.hp <= 0) continue; const dx = x.pos.x - m.x, dz = x.pos.z - m.z, al = dx * fx + dz * fz; if (al > 0 && Math.abs(dz * fx - dx * fz) < .5) k = Math.min(k, (al - .5) / L); } return clamp(k - .01, .02, 1); }
   // one attack, start to finish. pov = whose eyes we're in, spot = the visible part of the target being shot at
   async exchange(a, d, res, pov, spot) {
-    this.rolling = true; this.shotAt = d.unit; const enemy = a.unit.side === 'enemy', shown = d.unit; shown.hp += res.dealt; if (res.stunned) shown.stunned = false; // the stun shows when the hit lands for (const x of res.splash) x.unit.hp += x.dealt; a.aiming = true; if (pov !== 'attacker') a.face(d.pos); else a.facing = yawTo(a.pos, d.pos);
+    this.rolling = true; this.shotAt = d.unit; const enemy = a.unit.side === 'enemy', shown = d.unit; shown.hp += res.dealt; if (res.stunned) shown.stunned = false; /* the stun shows when the hit lands */ for (const x of res.splash) x.unit.hp += x.dealt; a.aiming = true; if (pov !== 'attacker') a.face(d.pos); else a.facing = yawTo(a.pos, d.pos);
     if (a.unit.type === 'sniper' && pov === 'attacker' && !this.tac) this.adsWant = 1;
     await this.wait(a.unit.type === 'sniper' ? .5 : .22);
     const side = Math.random() < .5 ? -1 : 1, dir = d.pos.clone().sub(a.pos).setY(0).normalize(), lat = new THREE.Vector3(-dir.z, 0, dir.x), fp = !this.tac, big = a.unit.type === 'sniper', gun = { sniper: 'sniper', infantry: 'assault_rifle', elite: 'pistol', grenadier: 'grenade_launcher', shock_trooper: 'electricity' }[a.unit.type], lob = gun === 'grenade_launcher', zap = gun === 'electricity', auto = gun === 'assault_rifle', t0 = this.t;
@@ -73,7 +73,8 @@ export class Battle {
     if (res.killed) { A.play('death', { pan: this.pan(d.pos) }); if (pov === 'defender' && fp) { const r0 = this.rig.pos.y; this.hud.hurt(1); await this.tween(1, k => { const q = Math.min(1, k * k * 1.6); this.rig.pos.y = lerp(r0, .32, q); this.rig.roll = q * 1.05; this.sat = 1 - q; }); await this.wait(.45); this.sat = 1; this.hud.cut(); d.remove(); } else { this.fell(d); await this.wait(.75); } this.hud.toast(`${d.unit.name} DOWN`); } const lost = res.splash.filter(x => x.killed); if (lost.length) { await this.wait(res.killed ? .5 : .75); this.hud.toast(`SPLASH: ${lost.map(x => `${x.unit.name} ${x.unit.n}`).join(', ')} DOWN`); }
     await this.wait(.7); a.aiming = false; this.adsWant = 0; this.rolling = false; this.sol.forEach(x => { if (x.unit.hp > 0 && x !== this.eyes) this.faceFoe(x); });
   }
-  fell(d) { this.tween(.6, k => { d.fall = ease(Math.min(1, k * 1.15)); }).then(() => { G.fx.smoke(d.pos.clone().setY(.2), .8, 1.2, .2); return this.tween(.9, k => { d.dis = k; }); }).then(() => d.remove()); }
+  // a soldier who's killed fades out where he stands
+  fell(d) { d.fading(); this.tween(1.1, k => { d.fade = 1 - ease(k); }).then(() => d.remove()); }
   // the Shock Trooper's attack: lightning from his hands. A miss earths itself on the ground or cover beside the target.
   async lightning(hands, a, d, res, pov, spot, dir, lat, side) { const fp = !this.tac; let e = spot ? new THREE.Vector3(spot.x, spot.y, spot.z) : d.chest;
     if (!res.hit) { const m = hands[0], z = e.clone().addScaledVector(lat, side * (.7 + Math.random() * .5)).addScaledVector(dir, .8 + Math.random() * 1.2); z.y = .05 + Math.random() * .4; e = m.clone().lerp(z, this.flight(m, z, a, d)); }

@@ -71,3 +71,6 @@ test("the AI won't shoot through a teammate standing between it and a target two
   [mate.col, mate.row] = [c, r + 1]; assert.equal(AI.planAttack(s, e), null);
   [mate.col, mate.row] = SPAWNS.enemy[4]; assert.equal(AI.planAttack(s, e), a);
 });
+test('no // comment in the source hides code after it on the same line', async () => {
+  const fs = await import('node:fs'); for (const f of fs.readdirSync('src').filter(f => f.endsWith('.js') && f !== 'sightdata.js')) fs.readFileSync('src/' + f, 'utf8').split('\n').forEach((l, i) => {
+    const m = l.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').match(/(?:^|[^:])\/\/ (.*)$/); if (m) assert.ok(!/;\s*(this\.|const |let |for \(|if \()/.test(m[1]), `${f}:${i + 1} ${m[1].slice(0, 80)}`); }); });
