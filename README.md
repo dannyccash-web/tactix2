@@ -18,7 +18,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
 | Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
-| Battle HUD | `src/hud.js` |
+| Battle HUD (a new power-up needs a line in `refresh()` in `src/battle.js`) | `src/hud.js` |
 | Start, mode, board, team and squad screens | `src/menus.js` |
 | Colors, type, layout | `src/style.css` |
 
