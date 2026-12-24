@@ -45,8 +45,8 @@ export class FX {
 }
 // The first-person weapon: painted art on a card that sways, bobs and kicks. One per soldier type, each a full 1672 x 941 frame.
 // tip = where the barrel ends in that frame. The Grenadier borrows the Vermillion Infantry's rifle until his launcher is drawn.
-// The Xyrlox Infantry borrows Azure's rifle until his own is drawn. The Shock Trooper's 'tip' is his left hand, HANDS adds the right.
-const GUNS = { azure_infantry: [574, 222], azure_sniper: [448, 134], azure_elite: [592, 118], verm_infantry: [570, 226], verm_sniper: [448, 136], xyr_sniper: [537, 234], xyr_shock_trooper: [540, 470] }, BORROW = { verm_grenadier: 'verm_infantry', xyr_infantry: 'azure_infantry' }, HANDS = { xyr_shock_trooper: [1195, 490] }, FULL = new Set(['xyr_shock_trooper']); // FULL: both arms, drawn across the whole view rather than in the lower right
+// The Shock Trooper's 'tip' is his left hand; HANDS adds the right.
+const GUNS = { azure_infantry: [574, 222], azure_sniper: [448, 134], azure_elite: [592, 118], verm_infantry: [570, 226], verm_sniper: [448, 136], xyr_infantry: [528, 146], xyr_sniper: [285, 108], xyr_shock_trooper: [540, 245] }, BORROW = { verm_grenadier: 'verm_infantry' }, HANDS = { xyr_shock_trooper: [1135, 250] }, FULL = new Set(['xyr_shock_trooper']); // FULL: both arms, drawn across the whole view rather than in the lower right
 export class Viewmodel {
   constructor(camera) { this.skins = Object.fromEntries(Object.keys(GUNS).map(k => [k, texture('weapon_' + k, { repeat: false })])); this.mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }); this.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.hold('azure', 'infantry'); this.m.renderOrder = 900; this.m.frustumCulled = false; this.scene = new THREE.Scene(); this.lens = new THREE.PerspectiveCamera(); this.scene.add(this.m); this.kick = 0; this.sx = 0; this.sy = 0; this.lower = 0; this.want = 0; this.px = 0; this.py = 0; this.cam = camera; this.glow = 0; }
   // take up a soldier's own weapon; it comes up from below when it changes

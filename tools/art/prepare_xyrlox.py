@@ -1,9 +1,8 @@
 """Danny's Xyrlox art -> game files. Run from a folder holding:
    xs_{infantry,sniper,shock_trooper}.jpg   4 x 2 sprite sheets on white, same layout as the others
    x_{infantry,sniper,shock_trooper}.png    single renders, transparent
-   team_fg_xyrlox.png, squad_bg_xyrlox.jpg, tactix_electricity.mp3, weapon_xyr_{sniper,shock_trooper}.png (1672 x 941 first-person frames)
-Args: assets folder. The Xyrlox Infantry carries Azure's first-person rifle until he has his own (BORROW in src/fx.js).
-The X emblem is drawn here from the one on Danny's banner."""
+   team_fg_xyrlox.png, squad_bg_xyrlox.jpg, tactix_electricity.mp3, weapon_xyr_{infantry,sniper,shock_trooper}.png (1672 x 941 first-person frames)
+Args: assets folder. The emblem for the banners and team screen is redrawn in xyrlox_emblem.py from the one on Danny's banner."""
 import cv2, numpy as np, sys, shutil
 OUT = sys.argv[1]; CW, CH = 768, 576; K = CW / 512; UNITS = ('infantry', 'sniper', 'shock_trooper')
 def w(n, im, q): cv2.imwrite(f'{OUT}/{n}.webp', np.clip(im, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q])
@@ -61,18 +60,11 @@ c = np.zeros((1220, 1300, 4), np.float32); h, ww = f.shape[:2]; top = 1212 - ys[
 w('squad_bg_xyrlox', cv2.resize(cv2.imread('squad_bg_xyrlox.jpg'), (2576, 1450), interpolation=cv2.INTER_AREA), 86)
 
 # ---- first-person weapons: Danny's Sniper rifle and Shock Trooper gauntlets, each a full 1672 x 941 frame
-for u in ('sniper', 'shock_trooper'):
-    g = cv2.imread(f'weapon_xyr_{u}.png', -1).astype(np.float32); g[..., 3] = np.where(g[..., 3] < 16, 0, g[..., 3])
-    if u == 'sniper':  # drawn smaller in its frame than the other rifles: enlarge 1.2x about the bottom right corner to match them
-        g = premul(g, lambda p: cv2.warpAffine(p, np.float32([[1.2, 0, -1672 * .2], [0, 1.2, -941 * .2]]), (1672, 941), flags=cv2.INTER_CUBIC))
-    w('weapon_xyr_' + u, bleed(g, .55), 88)
+for u in UNITS:
+    g = cv2.imread(f'weapon_xyr_{u}.png', -1).astype(np.float32); g[..., 3] = np.where(g[..., 3] < 16, 0, g[..., 3]); w('weapon_xyr_' + u, bleed(g, .55), 88)
 
-# ---- the X: four blades, as on the banners and shoulder plates
-Z = 2048; img = np.zeros((Z, Z, 4), np.uint8); col = (255, 124, 185, 255)  # BGR #b97cff
-for q in range(4):
-    a = np.pi / 4 + q * np.pi / 2; d = np.array([np.cos(a), np.sin(a)]); n2 = np.array([-d[1], d[0]])
-    pts = [d * .045, d * .43 + n2 * .11, d * .985, d * .43 - n2 * .11]
-    cv2.fillPoly(img, [np.array([(Z / 2 + p[0] * Z / 2 * .99, Z / 2 + p[1] * Z / 2 * .99) for p in pts], np.int32) * 1], col, cv2.LINE_AA)
-w('logo_xyrlox', cv2.resize(img, (480, 480), interpolation=cv2.INTER_AREA), 92)
+# ---- the emblem
+sys.path.insert(0, __import__('os').path.dirname(__file__)); from xyrlox_emblem import render
+w('logo_xyrlox', render().astype(np.float32), 92)
 shutil.copy('tactix_electricity.mp3', f'{OUT}/snd_electricity.mp3')
 print('done')
