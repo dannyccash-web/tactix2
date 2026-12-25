@@ -1,6 +1,7 @@
 """Measures what blocks a view, and writes src/sightdata.js. Run again after changing an obstacle's 3D model or a soldier sheet:
-   python3 tools/bake_sight.py        (needs numpy, opencv, playwright; build index.html first)
-Obstacles: the real triangles cut into small blocks (2.5 cm across, 3.3 cm tall), leaving out transparent parts of the texture, so gaps,
+   python3 tools/bake_sight.py [map ...]        (needs numpy, opencv, playwright; build index.html first)
+Name maps to measure only those and keep the others as they are.
+Obstacles: the real triangles cut into small blocks (2.5 cm across, 3 to 4 cm tall), leaving out transparent parts of the texture, so gaps,
            overhangs and broken windows can be seen through.
 Soldiers:  which parts of each sprite are solid, for the four poses they stand in."""
 import sys, json, base64, numpy as np, cv2, os
@@ -16,20 +17,26 @@ def capture(board):
         got = g.evaluate("""([LX,LZ])=>{const res=[];__battle.gfx.world.scene.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.material.isShaderMaterial||m.userData.soldier||!m.geometry.attributes.position||!m.castShadow)return;m.updateWorldMatrix(true,false);const p=m.geometry.attributes.position,uv=m.geometry.attributes.uv,ix=m.geometry.index,n=ix?ix.count:p.count,v=m.position.clone(),V=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);V.push([v.x,v.y,v.z])}
       const out=[];for(let t=0;t<n;t+=3){const a=[0,1,2].map(k=>ix?ix.getX(t+k):t+k);if(a.some(i=>Math.abs(V[i][0])>LX||Math.abs(V[i][2])>LZ))continue;for(const i of a)out.push(...V[i],uv?uv.getX(i):0,uv?uv.getY(i):0)}
       const f=new Uint8Array(new Float32Array(out).buffer);let s='';for(let i=0;i<f.length;i+=30000)s+=String.fromCharCode(...f.subarray(i,i+30000));res.push([m.userData.barrel??-1,m.material.alphaTest||0,btoa(s)])});return res}""", [HX - .5, HZ - .5]); b.close(); return got
-alpha = cv2.imread(R + '/assets/tx_suv.webp', -1)[..., 3]; AH, AW = alpha.shape; TALL = 2.112; SHAPES, OBSTACLES = {}, {}
-for board, HX, HZ in (('sector', 18, 13.5), ('refinery', 23, 19)): # half the area measured, in metres
+alpha = cv2.imread(R + '/assets/tx_suv.webp', -1)[..., 3]; AH, AW = alpha.shape; SHAPES, OBSTACLES, HEIGHTS, old = {}, {}, {}, {}
+for l in open(R + '/src/sightdata.js') if len(sys.argv) > 1 else []:
+    if l.startswith('export const ') and '{' in l: k, v = l[13:].split(' = ', 1); old[k] = json.loads(v.rstrip()[:-1])
+# half the area measured, in metres, then how high and in how many layers. The Factory is measured up to a soldier standing on a walkway.
+for board, HX, HZ, TALL, LAYERS in (('sector', 18, 13.5, 2.112, 64), ('refinery', 23, 19, 2.112, 64), ('factory', 14.1, 27.4, 4.8, 128)):
+    HEIGHTS[board] = [TALL, LAYERS]
+    if len(sys.argv) > 1 and board not in sys.argv[1:]: SHAPES[board] = old['SHAPES'][board]; OBSTACLES[board] = old['OBSTACLES'][board]; continue
     got = capture(board); NX, NZ = int(2 * HX / CELL), int(2 * HZ / CELL); layers = {}
     for barrel, at, s in got:
-        if barrel not in layers: layers[barrel] = (np.zeros((NZ, NX), np.float32), np.zeros((NZ, NX, 64), bool))
+        if barrel not in layers: layers[barrel] = (np.zeros((NZ, NX), np.float32), np.zeros((NZ, NX, LAYERS), bool))
         H, V = layers[barrel]; T = np.frombuffer(base64.b64decode(s), np.float32).reshape(-1, 3, 5).astype(np.float64)
+        if LAYERS > 64: T = T[T[:, :, 1].min(1) < TALL - .1] # nothing up here is in anyone's way
         for t in T:
             e = max(np.linalg.norm(t[1, :3] - t[0, :3]), np.linalg.norm(t[2, :3] - t[0, :3]), np.linalg.norm(t[2, :3] - t[1, :3])); n = max(1, int(np.ceil(e / .011)))
             i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1)); k = i + j <= n; u, v = i[k] / n, j[k] / n; P = t[0] + u[:, None] * (t[1] - t[0]) + v[:, None] * (t[2] - t[0])
             if at: P = P[alpha[np.clip(((1 - P[:, 4]) * AH).astype(int), 0, AH - 1), np.clip((P[:, 3] * AW).astype(int), 0, AW - 1)] > 127] # only the SUV is cut out by its texture
-            x = ((P[:, 0] + HX) / CELL).astype(int); z = ((P[:, 2] + HZ) / CELL).astype(int); np.maximum.at(H, (z, x), P[:, 1]); V[z, x, np.clip((P[:, 1] / TALL * 64).astype(int), 0, 63)] = True
+            x = ((P[:, 0] + HX) / CELL).astype(int); z = ((P[:, 2] + HZ) / CELL).astype(int); np.maximum.at(H, (z, x), P[:, 1]); V[z, x, np.clip((P[:, 1] / TALL * LAYERS).astype(int), 0, LAYERS - 1)] = True
     names = sorted(layers)
     for b in names: H, V = layers[b]; H[H < .36] = 0; V[H == 0] = False # loose rubble doesn't hide anyone
-    prof, ids = np.unique(np.concatenate([np.zeros((1, 8), np.uint8)] + [np.packbits(layers[b][1], axis=2).reshape(-1, 8) for b in names]), axis=0, return_inverse=True); ids = ids.ravel()[1:].reshape(len(names), NZ, NX); assert not prof[0].any() and len(prof) < 65536; print(board, len(prof), 'column shapes'); out = []
+    prof, ids = np.unique(np.concatenate([np.zeros((1, LAYERS // 8), np.uint8)] + [np.packbits(layers[b][1], axis=2).reshape(-1, LAYERS // 8) for b in names]), axis=0, return_inverse=True); ids = ids.ravel()[1:].reshape(len(names), NZ, NX); assert not prof[0].any() and len(prof) < 65536; print(board, len(prof), 'column shapes'); out = []
     for l, b in enumerate(names):
         n, lab, st, _ = cv2.connectedComponentsWithStats((cv2.morphologyEx(layers[b][0], cv2.MORPH_CLOSE, np.ones((9, 9))) > 0).astype(np.uint8))
         if b >= 0: lab = (lab > 0).astype(lab.dtype); x, z, w, h = cv2.boundingRect(lab.astype(np.uint8)); st = np.array([[0] * 5, [x, z, w, h, 9999]]); n = 2 # a barrel stack is one obstacle
@@ -48,4 +55,4 @@ for t, l in (('azure', ('infantry', 'sniper', 'elite')), ('verm', ('infantry', '
     for u in l:
         s = cv2.imread(f'{R}/assets/spr_{t}_{u}.webp', -1)[..., 3] > 107
         M[f'{t}_{u}'] = {f: b64(np.packbits(s[f // 4 * 576:f // 4 * 576 + 576, f % 4 * 768:f % 4 * 768 + 768].reshape(48, 12, 64, 12).mean((1, 3)) > .5)) for f in (0, 3, 5, 10)}
-open(R + '/src/sightdata.js', 'w').write('// Made by tools/bake_sight.py. Do not edit by hand.\nexport const CELL = %s;\nexport const TALL = %s;\nexport const SHAPES = %s;\nexport const OBSTACLES = %s;\nexport const MASKS = %s;\n' % (CELL, TALL, json.dumps(SHAPES), json.dumps(OBSTACLES), json.dumps(M))); print(os.path.getsize(R + '/src/sightdata.js') // 1024, 'KB')
+open(R + '/src/sightdata.js', 'w').write('// Made by tools/bake_sight.py. Do not edit by hand.\nexport const CELL = %s;\nexport const TALL = %s;\nexport const SHAPES = %s;\nexport const OBSTACLES = %s;\nexport const MASKS = %s;\n' % (CELL, json.dumps(HEIGHTS), json.dumps(SHAPES), json.dumps(OBSTACLES), json.dumps(M))); print(os.path.getsize(R + '/src/sightdata.js') // 1024, 'KB')

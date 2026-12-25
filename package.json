@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node --test test/rules.test.mjs test/refinery.test.mjs"
+    "test": "node --test test/rules.test.mjs test/refinery.test.mjs test/factory.test.mjs"
   },
   "keywords": [],
   "author": "",

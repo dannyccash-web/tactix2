@@ -1,7 +1,7 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
-import { UNITS, MED_PACK } from './data.js';
-import { alive, at, idx, reachable, neighbors, passable, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets } from './rules.js';
+import { UNITS, MED_PACK } from './data.js'; import { BOARD, COLS, ROWS, raised } from './level.js';
+import { alive, at, idx, reachable, neighbors, steps, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets, gone } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
 // a stun is worth about what the target would have done with the turn it loses
@@ -20,16 +20,21 @@ const exposure = (s, u, c, r) => alive(s, other(u.side)).reduce((n, f) => { cons
 const powder = (s, u, c, r) => s.barrels.reduce((n, b) => (b.hp > 0 && distance(c, r, b.col, b.row) === 1 ? n + Math.max(0, ...alive(s, other(u.side)).map(f => { const q = shot(s, f, b); return q.sight ? q.hit / 100 : 0; })) * Math.min(blastOn(u), u.hp) / 1.5 : n), 0);
 function field(s, c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
-  for (let h = 0; h < q.length; h++) for (const [a, b] of neighbors(...at(q[h]))) { const i = idx(a, b); if (!d.has(i) && passable(a, b, s)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
+  for (let h = 0; h < q.length; h++) for (const [a, b] of steps(...at(q[h]), s)) { const i = idx(a, b); if (!d.has(i)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
   return d;
 }
+// Walkways: how much this kind of soldier likes to be up there, and how far a tile is from the nearest one, on foot.
+// Only snipers go looking for one: in 200 simulated matches that cost their side little, while sending infantry up as well cost more.
+export const PERCH = { sniper: 5 }; const climbs = new Map();
+function climb(s, c, r) { const k = BOARD.id + gone(s); if (!climbs.has(k)) { const d = new Map(), q = []; for (let i = 0; i < COLS * ROWS; i++) if (raised(...at(i)) === 2) { d.set(i, 0); q.push(i); } for (let h = 0; h < q.length; h++) for (const [a, b] of steps(...at(q[h]), s)) { const i = idx(a, b); if (!d.has(i)) { d.set(i, d.get(q[h]) + 1); q.push(i); } } climbs.set(k, d); } return climbs.get(k).get(idx(c, r)) ?? 99; }
+const perch = (s, u, c, r) => { const like = BOARD.walks.length && (PERCH[u.type] || 0) * (s.perch?.[u.side] ?? 1); return like ? like * Math.max(0, 1 - climb(s, c, r) / 9) * Math.max(0, 1 - Math.max(0, s.quiet - 6) * .1) : 0; };
 // how good a tile is to finish on: out of danger, but heading for this soldier's best range
 function standing(s, u) {
   const nerve = Math.max(0, .9 - Math.max(0, s.quiet - 4) * .09); // the longer it stays quiet, the bolder they get
-  const f = alive(s, other(u.side)).map(t => field(s, t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
+  const foes = alive(s, other(u.side)), f = foes.map(t => field(s, t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
   // Snipers hang back: they'd rather stay about five hexes from the nearest enemy, creeping closer only once things go quiet.
   const keep = u.type === 'sniper' ? Math.max(2, 5 - Math.max(0, s.quiet - 6) * .5) : 0;
-  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map(m => m.get(i) ?? 99)); memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5); } return memo.get(i); };
+  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map((m, j) => Math.min(m.get(i) ?? 99, BOARD.walks.length ? distance(c, r, foes[j].col, foes[j].row) + 2 : 99))); /* on foot, or as the bullet flies when there are walkways */ memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5 + perch(s, u, c, r)); } return memo.get(i); };
 }
 const options = (s, u) => [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])];
 const same = (u, c, r) => u.col === c && u.row === r;
@@ -40,7 +45,7 @@ export function planApproach(s, u) {
   const stand = standing(s, u), all = options(s, u), left = stepsLeft(s, u); let pick = null, top = -1e9;
   for (const [c, r, d] of all) {
     const rest = left - d; let after = stand(c, r);
-    if (rest > 0) { const seen = new Set([idx(c, r)]); let ring = [[c, r]]; for (let k = 0; k < rest; k++) { const n = []; for (const p of ring) for (const [a, b] of neighbors(...p)) { const i = idx(a, b); if (seen.has(i) || !passable(a, b, s) || (unitAt(s, a, b) && !same(u, a, b))) continue; seen.add(i); n.push([a, b]); after = Math.max(after, stand(a, b)); } ring = n; } }
+    if (rest > 0) { const seen = new Set([idx(c, r)]); let ring = [[c, r]]; for (let k = 0; k < rest; k++) { const n = []; for (const p of ring) for (const [a, b] of steps(...p, s)) { const i = idx(a, b); if (seen.has(i) || (unitAt(s, a, b) && !same(u, a, b))) continue; seen.add(i); n.push([a, b]); after = Math.max(after, stand(a, b)); } ring = n; } }
     const v = (canAct(s, u) ? bestShot(s, u, c, r) * 2.2 : 0) + after - d * .02;
     if (v > top + 1e-6) { top = v; pick = [c, r]; }
   }

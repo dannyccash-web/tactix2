@@ -1,6 +1,6 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
 import { UNITS, MED_PACK, BARREL_BLAST, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
-import { COLS, ROWS, BLOCKED, BARRELS, SPAWNS, BOARD, setBoard } from './level.js'; import { look, lineOfSight, gone } from './sight.js';
+import { COLS, ROWS, BLOCKED, BARRELS, SPAWNS, BOARD, setBoard, linked } from './level.js'; import { look, lineOfSight, gone } from './sight.js';
 export { lineOfSight, gone };
 
 export const idx = (c, r) => c + r * COLS;
@@ -20,6 +20,8 @@ const ODD = [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export function neighbors(c, r) {
   return ((c & 1) ? ODD : EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => inBoard(a, b));
 }
+// Where someone could walk to from here in one step, soldiers aside.
+export const steps = (c, r, s) => neighbors(c, r).filter(([a, b]) => linked(c, r, a, b) && passable(a, b, s));
 // % chance to hit at a distance. Adjacent never misses; every hex further takes some off, more against high Evasiveness.
 export const hitChance = (type, d, evade = 0) => (d <= 1 ? 100 : Math.max(MIN_HIT, Math.round(100 - accuracyLoss(UNITS[type].acc) * (d - 1) * (1 + EVASIVENESS * evade))));
 export const toughen = (n, tough = 0) => Math.max(1, Math.round(n * (1 - TOUGHNESS * tough))); // what's left of a hit after Toughness
@@ -72,9 +74,9 @@ export function reachable(s, u, max = stepsLeft(s, u)) {
   for (let h = 0; h < q.length; h++) {
     const cur = q[h], { d } = out.get(cur);
     if (d >= max) continue;
-    for (const [c, r] of neighbors(...at(cur))) {
+    for (const [c, r] of steps(...at(cur), s)) {
       const i = idx(c, r);
-      if (out.has(i) || !passable(c, r, s) || unitAt(s, c, r)) continue;
+      if (out.has(i) || unitAt(s, c, r)) continue;
       out.set(i, { d: d + 1, prev: cur }); q.push(i);
     }
   }
