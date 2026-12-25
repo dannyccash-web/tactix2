@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PROPS, BARRELS, OX, OZ } from './level.js'; import { tilePos, BOUNDS, NOISE, toolbox, hexState, hexCode, hexMarks } from './kit.js';
-const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, FOG = new THREE.Color('#c3ad9b');
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, FOG = new THREE.Color('#9c5f3c');
 
 export async function buildRefinery(renderer) {
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(FOG, .0036); scene.background = FOG.clone();
@@ -158,14 +158,26 @@ ${hexMarks(true)}
     for (let i = 0; i < 15; i++) { const a = i / 15 * 2 * PI + rnd(-.14, .14), d = rnd(130, 195); hill(Math.cos(a) * d, Math.sin(a) * d, rnd(10, 21), rnd(17, 31) * d / 160); }
     const mm = new THREE.MeshStandardMaterial({ map: tex('tx_r_desert'), roughness: 1, color: C(1.1, .82, .74), side: THREE.DoubleSide }); mm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb*=.8+.28*sin(vH*1.9)*sin(vH*.73+1.)+.12*sin(vH*5.3);'); }; scene.add(new THREE.Mesh(mergeGeometries(g), mm)); }
 
-  // ---- sky, and the clouds from Danny's paintings
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(235, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;void main(){float y=max(normalize(d).y,0.);vec3 k=mix(vec3(.50,.60,.72),vec3(.155,.33,.66),smoothstep(0.,.32,y));k=mix(k,vec3(.06,.165,.44),smoothstep(.22,.9,y));gl_FragColor=vec4(k,1.);}' })); sky.renderOrder = -10; scene.add(sky);
-  { const t = tex('clouds', { repeat: false }), l = []; for (let i = 0; i < 34; i++) { const n = i % 6, a = i / 34 * 2 * PI * 5.02 + rnd(-.1, .1), e = i % 3 ? rnd(.10, .30) : rnd(.34, .85), w = rnd(46, 84) * (e > .32 ? 1.15 : .85), g = new THREE.PlaneGeometry(w, w / 2 * (.8 + e * .4)), u = g.attributes.uv, fl = rnd() < .5; for (let q = 0; q < 4; q++) u.setXY(q, ((n % 2) + (fl ? 1 - u.getX(q) : u.getX(q))) / 2, 1 - ((n >> 1) + 1 - u.getY(q)) / 3); const p = V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).multiplyScalar(215); g.applyMatrix4(new THREE.Matrix4().lookAt(V(0, 0, 0), p, UP).setPosition(p)); l.push(g); }
-    const m = new THREE.Mesh(mergeGeometries(l), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, color: C(1.08, 1.05, 1.02) })); m.renderOrder = -9; scene.add(m); scene.userData.clouds = m; }
+  // ---- sky: sunset, after Danny's desert photo. The sun sits low past the north-west corner, with streaks of high cloud lit from below.
+  const SUN = V(-1, .235, -.74).normalize();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(235, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime: U.uTime, uSun: { value: SUN } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d; uniform float uTime; uniform vec3 uSun;
+${NOISE}
+void main(){ vec3 v=normalize(d); float y=max(v.y,0.), c=dot(v,uSun), side=dot(normalize(v.xz+1e-5),normalize(uSun.xz))*.5+.5; // side: 1 towards the sun, 0 away from it
+ float near=pow(side,2.2), dy=(v.y-uSun.y);
+ vec3 low=mix(vec3(.30,.105,.045),vec3(.60,.185,.030),near), mid=mix(vec3(.25,.125,.080),vec3(.42,.170,.055),near), top=mix(vec3(.100,.074,.068),vec3(.115,.078,.060),near);
+ vec3 k=mix(low,mid,smoothstep(.04,.30,y)); k=mix(k,top,smoothstep(.20,.62,y));
+ float halo=exp(-(1.-c)*26.), wide=exp(-(1.-c)*5.); k+=vec3(.62,.34,.035)*halo*.8+vec3(.20,.075,.008)*wide*.6;
+ // high cloud, drawn out along the wind
+ vec2 p=v.xz/(y+.16); p=mat2(.86,.51,-.51,.86)*p; p.x+=uTime*.0016; vec2 w=vec2(fbm(p*.9+3.),fbm(p*.9+21.)); vec2 q=vec2(p.x*.62,p.y*2.7)+w*vec2(1.3,1.9);
+ float a=fbm(q), f=fbm(vec2(q.x*2.2,q.y*7.)+w*3.), m=smoothstep(.47,.80,a*.80+f*.27)*smoothstep(.02,.13,y); m*=.55+.45*smoothstep(.3,.6,fbm(p*.45+40.));
+ vec3 lit=mix(vec3(.46,.235,.145),vec3(.86,.42,.13),clamp(near*.75+halo,0.,1.)); lit=mix(lit,lit*vec3(.62,.60,.66),smoothstep(.45,1.,y)); k=mix(k,lit,m*.8);
+ float veil=smoothstep(.42,.72,fbm(vec2(p.x*.4,p.y*1.5)+w+60.))*smoothstep(.0,.2,y); k=mix(k,k*vec3(.74,.72,.76),veil*.45);
+ k+=vec3(3.4,2.7,1.5)*smoothstep(.99925,.99955,c)+vec3(.9,.52,.08)*exp(-(1.-c)*420.); // the sun itself
+ gl_FragColor=vec4(k,1.); }` })); sky.renderOrder = -10; scene.add(sky);
 
-  // ---- light: hard afternoon sun, warm bounce off the sand
-  scene.add(new THREE.HemisphereLight('#d3d8dc', '#a8704e', 1.25));
-  const sun = new THREE.DirectionalLight('#ffe3bd', 3.0); sun.position.set(-20, 33, 17); sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); Object.assign(sun.shadow.camera, { left: -37, right: 37, top: 31, bottom: -31, near: 2, far: 95 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .045; sun.shadow.radius = 2.5; scene.add(sun);
+  // ---- light: the last of the sun, low and warm. The lamp stands a little higher than the painted sun, or the walls would shade the whole yard.
+  scene.add(new THREE.HemisphereLight('#c3aba2', '#75503f', 1.05));
+  const sun = new THREE.DirectionalLight('#ffbd85', 2.75); sun.position.set(SUN.x, 0, SUN.z).normalize().multiplyScalar(39).setY(22); sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); Object.assign(sun.shadow.camera, { left: -37, right: 37, top: 27, bottom: -27, near: 2, far: 95 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3; scene.add(sun);
 
   // ---- dust on the wind
   const N2 = 420, dp = new Float32Array(N2 * 3); for (let i = 0; i < N2; i++) { dp[i * 3] = rnd(-28, 28); dp[i * 3 + 1] = rnd(0, 7); dp[i * 3 + 2] = rnd(-23, 23); }
@@ -176,10 +188,10 @@ ${hexMarks(true)}
   const scorch = drums.map((d, i) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: burn, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.y = .012; m.receiveShadow = true; g.add(m); for (let k = 0; k < 7; k++) { const s = new THREE.Mesh(k % 3 ? new THREE.CylinderGeometry(.3, .3, rnd(.2, .42), 9, 1, true, 0, rnd(1.2, 2.6)) : new THREE.CircleGeometry(.29, 14), M[k % 2 ? 'charred' : 'charred2']); s.position.set(rnd(-.95, .95), .05, rnd(-.95, .95)); s.rotation.set(PI / 2 + rnd(-.2, .2), rnd(-.2, .2), rnd(0, 6)); s.scale.setScalar(.8); if (k % 3) s.position.y = -.12; s.receiveShadow = true; g.add(s); } g.position.copy(d.position); g.rotation.y = i; g.visible = false; scene.add(g); return g; });
 
   await Promise.all(wait);
-  { const es = new THREE.Scene(), s2 = sky.clone(); s2.scale.setScalar(.2); es.add(s2); const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#a8694a' })); floor.position.y = -1.6; es.add(floor); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, .02, .1, 100).texture; pm.dispose(); }
+  { const es = new THREE.Scene(), s2 = sky.clone(); s2.scale.setScalar(.2); es.add(s2); const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#5a3322' })); floor.position.y = -1.6; es.add(floor); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, .02, .1, 100).texture; pm.dispose(); }
 
   return { scene, U, sun, ground, sky, dry: true, renderMirror() {}, resizeMirror() {}, banners, fog: .0036, grain: .009, vignette: .5, paint: marks.paint,
     // which barrels are standing
     reset() { drums.forEach(d => { d.visible = true; }); scorch.forEach(s => { s.visible = false; }); }, explode(i) { drums[i].visible = false; scorch[i].visible = true; }, shard: M.barrelRed,
-    tick(t) { U.uTime.value = t; wave(t); scene.userData.clouds.rotation.y = t * .0011; } };
+    tick(t) { U.uTime.value = t; wave(t); } };
 }

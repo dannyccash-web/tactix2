@@ -1,6 +1,5 @@
 """Turns Danny's refinery art into game-ready textures.   python3 prepare_refinery.py <art folder> <assets folder>
-The art folder holds his files as: atlas.png (16 materials), props.png (barrel, crate, pump), yard.png and gantry.png (the painted
-views, used here only for their clouds), warehouse.png (its notice board)."""
+The art folder holds his files as: atlas.png (16 materials), props.png (barrel, crate, pump) and warehouse.png (its notice board)."""
 import cv2, numpy as np, sys
 A, OUT = sys.argv[1] + '/', sys.argv[2]
 def w(n, im, q=84): cv2.imwrite(f'{OUT}/{n}.webp', np.clip(im, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q])
@@ -50,9 +49,3 @@ T = P[92:306, 1505:1715]; o = np.dstack([T[..., :3], T[..., 3]]); finish('barrel
 # ---- crate faces
 for n, (x0, y0, x1, y1) in (('front', (172, 376, 416, 584)), ('side', (539, 376, 723, 584)), ('top', (1509, 381, 1721, 591))): finish('crate_' + n + '_r', P[y0:y1, x0:x1, :3], 512, 2.6)
 B = cv2.imread(A + 'warehouse.png', -1).astype(np.float32); finish('r_notice', B[238:278, 425:462, :3], 128, 0, 1)
-# ---- clouds, lifted off the painted blue sky: how much whiter than the sky behind it each pixel is
-def cloud(f, x0, y0, x1, y1):
-    c = cv2.imread(A + f)[y0:y1, x0:x1].astype(np.float32); h, wd = c.shape[:2]; r = c[..., 2]; edge = np.concatenate([r[0], r[-1], r[:, 0], r[:, -1]]); s = np.median(edge); a = ss(6, 78, r - s); e = np.minimum(np.minimum(np.arange(wd), np.arange(wd)[::-1])[None] / 26, np.minimum(np.arange(h), np.arange(h)[::-1])[:, None] / 14); a = cv2.GaussianBlur(a * np.clip(e, 0, 1), (0, 0), .8)
-    c = c * (a[..., None] > .5) + (1 - (a[..., None] > .5)) * np.array([238, 236, 236], np.float32); k = min(500 / wd, 244 / h); o = np.zeros((256, 512, 4), np.float32); q = cv2.resize(np.dstack([c, a * 255]), None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC); oy, ox = 128 - q.shape[0] // 2, 256 - q.shape[1] // 2; o[oy:oy + q.shape[0], ox:ox + q.shape[1]] = q; o[..., :3][o[..., 3] < 1] = 236; return o
-L = [cloud('yard.png', 566, 2, 946, 128), cloud('yard.png', 846, 150, 1184, 228), cloud('gantry.png', 590, 40, 856, 112), cloud('yard.png', 1122, 28, 1330, 92), cloud('gantry.png', 876, 92, 1140, 156), cloud('yard.png', 616, 202, 764, 250)]
-w('clouds', np.vstack([np.hstack(L[:2]), np.hstack(L[2:4]), np.hstack(L[4:])]), 88)

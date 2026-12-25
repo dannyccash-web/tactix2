@@ -7,7 +7,7 @@ export const EVASIVENESS = .07; // each point of the target's Evasiveness makes 
 export const TOUGHNESS = .07;   // each point of the target's Toughness takes this share off the damage of a hit (.07 = 7%)
 export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 
-// Stats run in the order the game shows them: speed, accuracy, evasiveness, toughness, damage. An adjacent target is always hit.
+// Stats run in the order the game shows them: speed, range (acc), evasiveness, toughness, damage. An adjacent target is always hit.
 // dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away. Full damage is always
 //       adjacent and it only goes down from there: slowest for the Sniper, fastest for the Elite, Infantry in between.
 export const UNITS = {

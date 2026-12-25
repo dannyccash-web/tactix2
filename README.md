@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, two boards (Sector A-3 and the Refinery). Each match puts you against one of the other two teams.
+Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, two maps (Sector A-3 and the Refinery). Each match puts you against one of the other two teams.
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -9,7 +9,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | To change | Edit |
 |---|---|
 | Unit stats, costs, budget, enemy squads | `src/data.js` |
-| Boards: size, layout, barrels and starting positions | `src/level.js` |
+| Maps: size, layout, barrels and starting positions | `src/level.js` |
 | Barrel damage | `BARREL_BLAST` in `src/data.js` |
 | Combat and movement rules | `src/rules.js` |
 | Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |
@@ -19,7 +19,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
 | Battle HUD (a new power-up needs a line in `refresh()` in `src/battle.js`) | `src/hud.js` |
-| Start, mode, board, team and squad screens | `src/menus.js` |
+| Start, mode, map, team and squad screens | `src/menus.js` |
 | Colors, type, layout | `src/style.css` |
 
 Then rebuild `index.html` (needs Node 20 or later):
