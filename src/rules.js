@@ -36,7 +36,7 @@ const makeUnit = (type, side, team, [col, row], n) => {
 // roster, skips the fallen, and starts again from the top.
 export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'azure', foe = team === 'azure' ? 'vermillion' : 'azure', rng = Math.random, board = 'sector' }) {
   if (BOARD.id !== board) setBoard(board);
-  const west = startsWest(team, foe), home = west ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
+  const west = BOARD.campaign || startsWest(team, foe), home = west ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
   const s = {
     teams: { player: team, enemy: foe, west: west ? team : foe, east: west ? foe : team },
     side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
@@ -52,15 +52,16 @@ export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'a
   return s;
 }
 const after = (s, side, n) => { const l = alive(s, side); return l.find(u => u.n > n) || l[0]; };
+const next = (s, side) => (alive(s, other(side)).length ? other(side) : side); // with nobody on the other side, your own squad keeps taking turns
 // The next `count` soldiers to act, starting with the active one.
 export function queue(s, count = 7) {
   const out = [s.active], last = { ...s.last }; let side = s.side;
-  while (out.length < count) { side = other(side); const u = after(s, side, last[side]); if (!u) break; last[side] = u.n; out.push(u); }
+  while (out.length < count) { side = next(s, side); const u = after(s, side, last[side]); if (!u) break; last[side] = u.n; out.push(u); }
   return out;
 }
 export function endTurn(s) {
   if (s.over) return null;
-  s.side = other(s.side); s.active = after(s, s.side, s.last[s.side]); s.last[s.side] = s.active.n; s.used = 0; s.acted = false; s.quiet++; // quiet = soldier turns since anyone fired
+  s.side = next(s, s.side); s.active = after(s, s.side, s.last[s.side]); s.last[s.side] = s.active.n; s.used = 0; s.acted = false; s.quiet++; // quiet = soldier turns since anyone fired
   return s.active;
 }
 export const alive = (s, side) => s.units.filter(u => u.hp > 0 && (!side || u.side === side));

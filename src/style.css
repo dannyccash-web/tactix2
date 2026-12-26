@@ -59,3 +59,8 @@ button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradie
 .card.dr{width:230px;border-color:rgba(240,160,60,.6);border-top-color:#f0a03c}.drm{padding:12px 16px 14px}.drm b{display:block;font-size:30px;line-height:1;letter-spacing:1px;color:#f3b45e}.drm p{font-size:19px;margin:5px 0 9px;color:#d8d6cd}.drm dl{display:grid;grid-template-columns:1fr auto;gap:5px;font-size:18px;font-weight:700;letter-spacing:1px}.drm dt{color:#aeb6b6}
 .board .mcard{text-align:left}.board .mcard:not(.on) .txt{opacity:.8}.board .mcard .txt b{font-size:56px}.board .mcard:not(.on):hover .pic img{filter:brightness(.85) saturate(.9)}
 .spanel ul.arr{position:relative;margin-top:28px!important}.ord{position:absolute;right:34px;top:-24px;width:67px;text-align:center;font-size:17px;line-height:22px;letter-spacing:1px;color:#cfd5d3}
+
+/* three game types side by side */
+.three .mcard{text-align:left}.three .mcard .txt b{font-size:52px;white-space:nowrap}.three .mcard .txt span{font-size:25px}.three .mcard.can .txt{opacity:.85}.three .mcard.can:hover .pic img{filter:brightness(.85) saturate(.9)}
+/* a level with nobody else in it: only what your own squad needs */
+.solo .tB,.solo .info .r1 span+span{display:none}

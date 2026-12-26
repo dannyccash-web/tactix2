@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, three maps (Sector A-3, the Refinery and the Factory). Each match puts you against one of the other two teams.
+Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, three maps (Sector A-3, the Refinery and the Factory). Each match puts you against one of the other two teams. The Campaign has its first level, a T of bombed-out streets, to walk your squad around in; no enemies or mission yet.
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -14,7 +14,7 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 | Combat and movement rules | `src/rules.js` |
 | Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |
 | Enemy decisions | `src/ai.js` |
-| The 3D levels | `src/world.js` (Sector A-3), `src/refinery.js`, `src/factory.js`, shared tools in `src/kit.js` and `src/barrels.js` |
+| The 3D levels | `src/world.js` (Sector A-3), `src/refinery.js`, `src/factory.js`, `src/city.js` (Campaign level 1; its outlines are in `src/cityshapes.js`), shared tools in `src/kit.js` and `src/barrels.js` |
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
 | Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
@@ -28,7 +28,7 @@ Then rebuild `index.html` (needs Node 20 or later):
     npm run build
     npm test
 
-`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`, Refinery: `prepare_refinery.py`, Factory: `prepare_factory.py`); their paths point at the working folder used at the time, so adjust them before re-running.
+`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`, Refinery: `prepare_refinery.py`, Factory: `prepare_factory.py`, Campaign level 1: `prepare_city.py`); their paths point at the working folder used at the time, so adjust them before re-running.
 
 The overhead tactical view is switched off for now. Set `TACTICAL` to `true` at the end of `src/data.js` to bring it back.
 

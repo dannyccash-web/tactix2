@@ -1,6 +1,6 @@
 // What one soldier can see of another. Works from the same shapes the player sees: the real obstacle models cut into small blocks
 // and the solid pixels of each soldier's sprite. Anything transparent hides nothing.
-import { CELL, TALL, SHAPES, OBSTACLES, MASKS } from './sightdata.js'; import { COLS, BOARD, center, lift } from './level.js'; import { ART } from './data.js';
+import { CELL, TALL, SHAPES, OBSTACLES, MASKS } from './sightdata.js'; import { COLS, BOARD, center, lift, solids } from './level.js'; import { ART } from './data.js';
 export const EYE = 1.68;
 const PX = 1.86 / 539, FEET = 557, W = 64, H = 48, STEP = 12 * PX; // a sprite cell is 768 x 576 pixels, sampled every 12 (about 4 cm)
 const ENOUGH = 1; // samples (about 4 x 4 cm each) that must show before a soldier counts as visible
@@ -10,7 +10,8 @@ const built = {};
 // Each board's obstacles, unpacked the first time it's needed. spans: for each kind of column, the solid stretches in it, as [bottom, top] in metres.
 // bar: which barrel stack an obstacle is, as one bit, so ones that have gone off can be left out (see gone() below).
 function here() { const id = BOARD.id; if (built[id]) return built[id]; const bits = raw(SHAPES[id] || ''), spans = [], [tall, n] = TALL[id] || [2.112, 64], UP = tall / n; // measured up to this height, in this many layers
-  for (let i = 0; i < bits.length; i += n / 8) { const l = []; let a = -1; for (let k = 0; k <= n; k++) { const on = k < n && bits[i + (k >> 3)] >> (7 - (k & 7)) & 1; if (on && a < 0) a = k; if (!on && a >= 0) { l.push(a * UP, k * UP); a = -1; } } spans.push(l); }
+  if (!bits.length) spans.push([]); for (let i = 0; i < bits.length; i += n / 8) { const l = []; let a = -1; for (let k = 0; k <= n; k++) { const on = k < n && bits[i + (k >> 3)] >> (7 - (k & 7)) & 1; if (on && a < 0) a = k; if (!on && a >= 0) { l.push(a * UP, k * UP); a = -1; } } spans.push(l); }
+  if (BOARD.campaign) { const props = solids().map(s => { const c = Math.cos(s.a), n = Math.sin(s.a), X = Math.abs(c) * s.w / 2 + Math.abs(n) * s.d / 2, Z = Math.abs(n) * s.w / 2 + Math.abs(c) * s.d / 2, x = s.x - X, z = s.z - Z, w = Math.ceil(2 * X / CELL), h = Math.ceil(2 * Z / CELL), d = new Uint16Array(w * h), id = spans.push(s.y) - 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const dx = x + (i + .5) * CELL - s.x, dz = z + (j + .5) * CELL - s.z; if (Math.abs(dx * c - dz * n) <= s.w / 2 && Math.abs(dx * n + dz * c) <= s.d / 2) d[j * w + i] = id; } return { x, z, w, h, d, bar: 0, x1: x + w * CELL, z1: z + h * CELL }; }); return built[id] = { tall: 4.8, spans, props, cover: new Map(), near: new Map(), memo: new Map() }; }
   const props = (OBSTACLES[id] || []).map(p => { const r = raw(p.d), d = new Uint16Array(p.w * p.h); let k = 0; for (let i = 0; i < r.length; i += 3) { d.fill(r[i + 1] | r[i + 2] << 8, k, k + r[i]); k += r[i]; } return { ...p, d, bar: p.b == null ? 0 : 1 << p.b, x1: p.x + p.w * CELL, z1: p.z + p.h * CELL }; });
   return built[id] = { tall, spans, props, cover: new Map(), near: new Map(), memo: new Map() }; }
 const masks = new Map(); for (const [k, f] of Object.entries(MASKS)) for (const [n, s] of Object.entries(f)) { const b = raw(s), m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = b[i >> 3] >> (7 - (i & 7)) & 1; masks.set(k + n, m); }
