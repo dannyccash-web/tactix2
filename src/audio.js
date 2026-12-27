@@ -11,6 +11,7 @@ let ctx, master, sfx, ui, noise, wind, live = false; const buf = {}, vol = { mus
 function init() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C || ctx) return; ctx = new C(); master = ctx.createDynamicsCompressor(); master.connect(ctx.destination); sfx = ctx.createGain(); ui = ctx.createGain(); sfx.gain.value = ui.gain.value = vol.sfx; sfx.connect(master); ui.connect(master);
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (const n of ['vo_l1_intro', 'vo_ambush', 'vo_victory']) ctx.decodeAudioData(bytes(n)).then(b => buf[n] = b).catch(e => console.error('voice', n, e));
   for (const n of ['snd_select', 'snd_click', 'snd_sniper', 'snd_assault_rifle', 'snd_pistol', 'snd_grenade_launcher', 'snd_electricity', 'snd_running', 'sfx_ricochet', 'sfx_death']) ctx.decodeAudioData(bytes(n)).then(b => buf[n.slice(4)] = b).catch(e => console.error('sound', n, e));
 }
 init(); // decoded up front so the very first click is heard
@@ -25,8 +26,9 @@ export function music(n) {
   if (n === name) return; name = n; const old = track; track = null; if (old) fade(old, 0, .7, () => { old.pause(); old.removeAttribute('src'); old.load(); });
   if (!n) return; const a = track = new Audio(`assets/Tactix_${n}.mp3`); a.id = n; a.loop = !ONCE.includes(n); if (!a.loop) a.onended = () => { if (track === a) music('Theme'); }; a.preload = 'auto'; a.onerror = () => console.error('music', n); fade(a, 1, a.loop ? .7 : .05); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
 }
+let talk = null; // a radio message being played
 let held = false; // paused: the battle goes quiet, menu buttons don't
-export function pause(p) { if (!ctx) return; held = p; sfx.gain.value = p ? 0 : vol.sfx; if (runner) runner.playbackRate.value = p ? 0 : 1; if (p) track?.pause(); else if (track) start(track); }
+export function pause(p) { if (!ctx) return; held = p; sfx.gain.value = p ? 0 : vol.sfx; for (const r of [runner, talk]) if (r) r.playbackRate.value = p ? 0 : 1; if (p) track?.pause(); else if (track) start(track); }
 const out = (g, pan = 0) => { const n = ctx.createGain(); n.gain.value = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; n.connect(p); p.connect(sfx); } else n.connect(sfx); return n; };
 function hiss(t, dur, f0, f1, g, type = 'lowpass', q = .8, pan) { const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const e = out(0, pan); e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f); f.connect(e); s.start(t, Math.random()); s.stop(t + dur); }
 function tone(t, dur, f0, f1, g, type = 'sine', pan) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur); const e = out(0, pan); e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(g, t + .004); e.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(e); o.start(t); o.stop(t + dur); }
@@ -45,6 +47,11 @@ export function play(k, { g = 1, pan = 0 } = {}) {
   if (k === 'deny') { tone(t, .1, 190, 150, .1, 'square'); tone(t + .1, .13, 150, 120, .1, 'square'); }
   if (k === 'tick') tone(t, .025, 1900 * r, 1500, .045, 'square'); if (k === 'switch') { hiss(t, .1, 500, 5000, .09, 'bandpass', 1.4); tone(t + .06, .04, 1200, 1400, .04, 'square'); }
   if (k === 'heal') [523, 659, 880].forEach((f, i) => tone(t + i * .08, .3, f, f, .09, 'triangle')); if (k === 'alarm') [0, .22].forEach(d => tone(t + d, .18, 430, 330, .09, 'sawtooth')); if (k === 'phase') { tone(t, .5, 110, 55, .35, 'triangle'); hiss(t, .5, 300, 3000, .06, 'bandpass', 1); }
+}
+// A radio message (assets/vo_*.mp3, made by tools/voice/make_voice.py). The music drops back while it plays. Returns { stop }.
+export function voice(n) {
+  const b = buf['vo_' + n]; (window.__vo ||= []).push([n, !!b && live]); if (!ctx || !live || !b) return { stop() {} }; const s = talk = ctx.createBufferSource(), g = ctx.createGain(), low = track; s.buffer = b; g.gain.value = 1.25 * vol.sfx; s.connect(g); g.connect(master); s.start(); if (low) fade(low, .32, .25); let on = true;
+  const end = () => { if (!on) return; on = false; if (talk === s) talk = null; if (low && low === track) fade(low, 1, .8); }; s.onended = end; return { stop() { if (!on) return; const t = ctx.currentTime; g.gain.setTargetAtTime(0, t, .04); s.stop(t + .25); end(); } };
 }
 // Footsteps for one move. set(volume 0-1, pan) follows the runner; phase(seconds) gives the step count and how far through it is.
 export function run() {

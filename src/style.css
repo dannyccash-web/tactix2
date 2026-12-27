@@ -62,5 +62,17 @@ button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradie
 
 /* three game types side by side */
 .three .mcard{text-align:left}.three .mcard .txt b{font-size:52px;white-space:nowrap}.three .mcard .txt span{font-size:25px}.three .mcard.can .txt{opacity:.85}.three .mcard.can:hover .pic img{filter:brightness(.85) saturate(.9)}
-/* a level with nobody else in it: only what your own squad needs */
+/* an ambush not yet sprung: no sign of the enemy */
 .solo .tB,.solo .info .r1 span+span{display:none}
+
+/* radio messages, and the opening shot of a campaign level */
+.radio{position:absolute;left:50%;top:112px;transform:translate(-50%,-14px);display:flex;align-items:center;gap:22px;width:max-content;max-width:940px;padding:12px 30px 13px 24px;background:rgba(7,12,15,.86);border:1.5px solid rgba(var(--c1),.45);border-left:5px solid var(--cy);opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s}.radio.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.radio b{display:block;font-size:19px;line-height:1.1;letter-spacing:2.5px;color:var(--cy)}.radio p{font-size:27px;line-height:1.2;font-weight:600;letter-spacing:.4px;color:#f0ece2}
+.wave{display:flex;align-items:center;gap:4px;height:40px}.wave i{width:4px;height:100%;background:var(--cy);transform:scaleY(.2);animation:wv .7s infinite ease-in-out alternate}.wave i:nth-child(2n){animation-duration:.46s}.wave i:nth-child(3n){animation-duration:.58s;animation-delay:-.2s}.wave i:nth-child(5){animation-delay:-.4s}@keyframes wv{0%{transform:scaleY(.14)}50%{transform:scaleY(.5)}100%{transform:scaleY(1)}}
+.bar{position:absolute;left:0;right:0;height:0;background:#030506;transition:height .5s}.bar.t{top:0}.bar.b{bottom:0}.skip{position:absolute;right:38px;bottom:34px;opacity:0;font-weight:600;font-size:19px;letter-spacing:2.5px;color:#aeb6b6}
+.hud.cine>*:not(.bar):not(.skip):not(.radio):not(.feed){opacity:0!important}.cine .bar{height:104px;transition:none}.cine .skip{opacity:1}.cine .radio{top:auto;bottom:128px}
+.ban{pointer-events:none}.radio{z-index:3}
+/* star ratings, the level screen and the mission report */
+.stars{display:inline-flex;gap:8px;color:rgba(210,214,210,.24)}.stars .on{color:#f3b83f;filter:drop-shadow(0 0 7px rgba(243,184,63,.45))}.mcard .stars{position:absolute;right:30px;top:497px}
+.mcard.shut .pic{display:grid;place-items:center;background:radial-gradient(90% 90% at 50% 45%,rgba(40,50,56,.55),rgba(10,14,17,.9))}.mcard.shut .pic .ic{width:96px}
+.report .sheet h2{font-size:76px!important}.report .lead{margin-bottom:0!important}.rate{display:flex;align-items:center;gap:44px;margin:20px 0 6px;padding:20px 0;border-top:1.5px solid rgba(210,215,215,.28);border-bottom:1.5px solid rgba(210,215,215,.28)}.rate>.stars{gap:10px}.rate>.stars .ic{animation:st .45s backwards cubic-bezier(.2,1.6,.4,1)}@keyframes st{from{opacity:0;transform:scale(2.2)}}.rate ul{display:grid;gap:9px}.rate li{display:flex;align-items:center;gap:16px;font-size:22px;line-height:1.15;color:#8b9496}.rate li.on{color:var(--ink)}.rate li .stars{gap:2px}.rate .ic3{width:72px;flex:none}.rate li:not(.on) .stars .on{color:rgba(210,214,210,.4);filter:none}.rate li .stars .ic:not(.on){display:none}
+@media (prefers-reduced-motion:reduce){.wave i,.rate>.stars .ic{animation:none}}

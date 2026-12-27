@@ -22,19 +22,23 @@ export const ICON = {
   shock_trooper: S('<path fill="currentColor" d="M19 1 6 18h8l-3 13 15-19h-8.500Z"/>'),
   med: S('<path fill="currentColor" fill-rule="evenodd" d="M5 5h22l2 2v18l-2 2H5l-2-2V7Zm8.500 5v3.500H10v5h3.500V22h5v-3.500H22v-5h-3.500V10Z"/>'),
   lock: S('<path fill="currentColor" fill-rule="evenodd" d="M9 13V9.500a7 7 0 0 1 14 0V13h2v15H7V13Zm3 0h8V9.500a4 4 0 0 0-8 0Zm2.700 7.500V24h2.600v-3.500a2.300 2.300 0 1 0-2.600 0Z"/>'),
+  star: S('<path fill="currentColor" d="m16 2.200 4.200 8.900 9.800 1.300-7.200 6.700 1.900 9.700L16 24.100l-8.700 4.700 1.900-9.700L2 12.400l9.800-1.300Z"/>'),
   check: S('<path fill="none" stroke="currentColor" stroke-width="4" d="m5 17 7 7L27 8"/>'),
 };
 export const icon = (n, s = 28, c) => h('span', { class: 'ic', style: { width: s + 'px', height: s + 'px', color: c }, html: ICON[n] });
+// a rating out of three
+export const starRow = (n, s = 34) => h('span', { class: 'stars', role: 'img', 'aria-label': `${n} of 3 stars` }, [0, 1, 2].map(i => { const e = icon('star', s); if (i < n) e.classList.add('on'); return e; }));
 export function modal(title, body, { w = 720, onclose, actions = [], cls = '' } = {}) {
   const close = () => { m.remove(); removeEventListener('keydown', key, true); onclose?.(); }; const key = e => { if (e.key !== 'Escape' || [...document.querySelectorAll('.modal')].pop() !== m) return; e.stopImmediatePropagation(); e.preventDefault(); A.play('click'); close(); };
-  const m = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet', style: { width: w + 'px' } }, h('h2', {}, title), h('div', { class: 'body' }, body), h('div', { class: 'acts' }, ...actions.map(([l, f, p]) => button(l, { w: 210, hh: 56, cuts: [12, 0, 12, 0], cls: p ? 'pri' : '', stroke: p ? '#35e6ee' : undefined, fill: p ? '#35e6ee' : undefined }, () => { if (f?.() !== false) close(); })))));
+  const m = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet', style: { width: w + 'px' } }, h('h2', {}, title), h('div', { class: 'body' }, body), h('div', { class: 'acts' }, ...actions.map(([l, f, p, w = 210]) => button(l, { w, hh: 56, cuts: [12, 0, 12, 0], cls: p ? 'pri' : '', stroke: p ? '#35e6ee' : undefined, fill: p ? '#35e6ee' : undefined }, () => { if (f?.() !== false) close(); })))));
   addEventListener('keydown', key, true); $ui().append(m); m.querySelector('button')?.focus({ preventScroll: true }); m.close = close; return m;
 }
 // ---- saved settings and record
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }; const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 50, invert: false, quality: 'high', motion: true, briefed2: false });
 export const record = load('tactix2.v2.record', { played: 0, wins: 0, losses: 0, shots: 0, hits: 0, kills: 0, lost: 0, streak: 0, topStreak: 0 });
-export const store = () => { save('tactix2.v2.settings', settings); save('tactix2.v2.record', record); };
+export const progress = load('tactix2.v2.campaign', {}); // best stars for each campaign level completed
+export const store = () => { save('tactix2.v2.campaign', progress); save('tactix2.v2.settings', settings); save('tactix2.v2.record', record); };
 export const applyAudio = () => { A.volume('music', settings.music / 100); A.volume('sfx', settings.sfx / 100); };
 export function settingsBody(onChange = () => {}) {
   const ch = (k, v) => { settings[k] = v; store(); applyAudio(); onChange(k); };

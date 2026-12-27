@@ -1,6 +1,6 @@
 # Tactix
 
-Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure, Vermillion or Xyrlox squad, Melee, three maps (Sector A-3, the Refinery and the Factory). Each match puts you against one of the other two teams. The Campaign has its first level, a T of bombed-out streets, to walk your squad around in; no enemies or mission yet.
+Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure Sky, Vermillion or Xyrlox squad, Melee, three maps (Sector A-3, the Refinery and the Factory). Each match puts you against one of the other two teams. The Campaign is played as Azure Sky: each level opens with radio orders, ends with a star rating, and unlocks the next. Level 1 is a T of bombed-out streets where Vermillion lies in wait.
 
 ## Play
 Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
@@ -10,6 +10,8 @@ Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is n
 |---|---|
 | Unit stats, costs, budget, enemy squads | `src/data.js` |
 | Maps: size, layout, barrels, raised walkways and starting positions | `src/level.js` |
+| Campaign levels: order, who waits where, which message opens it | `CAMPAIGN` and `level1` in `src/level.js` |
+| Radio messages: words, voice, radio effect | `tools/voice/make_voice.py` (writes `assets/vo_*.mp3` and `src/voicelines.js`) |
 | Barrel damage | `BARREL_BLAST` in `src/data.js` |
 | Combat and movement rules | `src/rules.js` |
 | Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |

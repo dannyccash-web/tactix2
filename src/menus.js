@@ -1,11 +1,11 @@
-import { h, theme, at, frame, button, img, icon, modal, settingsBody, record, $ui } from './ui.js';
-import { UNITS, TEAMS, TEAM_ORDER, PLAYABLE, ART, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import { BOARDS, BOARD_ORDER } from './level.js'; import * as A from './audio.js'; import { url } from './assets.js';
+import { h, theme, at, frame, button, img, icon, modal, settingsBody, record, progress, starRow, $ui } from './ui.js';
+import { UNITS, TEAMS, TEAM_ORDER, PLAYABLE, ART, SQUAD_BUDGET, POWERUP_CAP, MED_PACK } from './data.js'; import { BOARDS, BOARD_ORDER, CAMPAIGN, SLOTS } from './level.js'; import * as A from './audio.js'; import { url } from './assets.js';
 const CY = 'var(--cy)'; let keys = null, raf = 0;
 addEventListener('keydown', e => { if (!keys || document.querySelector('.modal')) return; const f = keys[e.key]; if (f && !(e.key === 'Enter' && document.activeElement?.matches('button:not(.mcard):not(.tcard.on)'))) { e.preventDefault(); A.play('click'); f(); } });
 export function clear() { cancelAnimationFrame(raf); keys = null; $ui().replaceChildren(); }
 function screen(bg, cls, k) { clear(); keys = k; const st = h('div', { class: 'stage' }), b = h('div', { class: 'bg', style: { backgroundImage: `url(${url(bg)})` } }), s = h('div', { class: 'screen ' + cls }, b, h('div', { class: 'shade' }), st); $ui().append(s); return { s, st, b }; }
 // every setup screen has the same header: title on the left, where you are on the right, one line under both
-const STEPS = { melee: ['MODE', 'MAP', 'TEAM', 'SQUAD'], campaign: ['MODE', 'TEAM', 'SQUAD'] }; let kind = 'melee';
+const STEPS = { melee: ['MODE', 'MAP', 'TEAM', 'SQUAD'], campaign: ['MODE', 'LEVEL', 'SQUAD'] }; let kind = 'melee';
 const header = (n, title) => [path('M536 51H1672'), h('h1', { class: 'title', style: at(36, 2) }, title), h('ol', { class: 'steps', style: { position: 'absolute', right: '30px', top: '8px' } }, STEPS[kind].flatMap((t, i) => [i ? h('li', { class: 'sl' }, '/') : null, h('li', { class: t === n ? 'on' : '', 'aria-current': t === n ? 'step' : null }, t)]))];
 const path = (d, extra = '') => h('span', { class: 'fr', html: `<svg width="1672" height="941" style="overflow:visible;position:absolute;left:0;top:0"><path d="${d}" fill="none" stroke="rgba(200,214,220,.38)" stroke-width="1.500"/>${extra}</svg>` });
 
@@ -35,7 +35,7 @@ export function mode(back, next, now = 'melee') {
   theme(); let pick = kind = now; const ON = ['melee', 'campaign'], go = () => { kind = pick; next(pick); }, step = () => choose(ON[1 - ON.indexOf(pick)]);
   const { st } = screen('bg_mode', 'mode three', { Enter: go, Escape: back, ArrowLeft: step, ArrowRight: step }), cards = h('div', {});
   const card = ([id, t, d], i) => { const can = ON.includes(id), on = id === pick, w = 518, x = 45 + i * 540; return h(can ? 'button' : 'div', { class: 'mcard' + (on ? ' on' : can ? ' can' : ''), style: at(x, 140, w, 600), type: can ? 'button' : null, 'data-b': id, 'aria-pressed': can ? String(on) : null, 'aria-disabled': can ? null : 'true', onclick: can ? () => choose(id) : null }, h('div', { class: 'pic' }, img('card_' + id)), h('div', { class: 'txt' }, h('b', {}, t), h('span', {}, d)), on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : can ? null : h('span', { class: 'soon' }, icon('lock', 22), 'COMING SOON'), frame(w, 600, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null })); };
-  function show() { const had = cards.contains(document.activeElement); cards.replaceChildren(...[['melee', 'MELEE', 'Eliminate the enemy squad.'], ['campaign', 'CAMPAIGN', 'Level 1: the ruined city.'], ['ctf', 'CAPTURE THE FLAG', 'Bring the flag back to base.']].map(card)); if (had) cards.querySelector(`[data-b=${pick}]`).focus({ preventScroll: true }); }
+  function show() { const had = cards.contains(document.activeElement); cards.replaceChildren(...[['melee', 'MELEE', 'Eliminate the enemy squad.'], ['campaign', 'CAMPAIGN', 'Missions for Azure Sky.'], ['ctf', 'CAPTURE THE FLAG', 'Bring the flag back to base.']].map(card)); if (had) cards.querySelector(`[data-b=${pick}]`).focus({ preventScroll: true }); }
   function choose(id) { A.play('select'); if (id === pick) return; pick = kind = id; show(); const l = st.querySelector('.steps'), n = header('MODE', '').at(-1); l.replaceWith(n); }
   st.append(...header('MODE', 'SELECT GAME TYPE'), cards, backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go)); show();
 }
@@ -46,6 +46,15 @@ export function board(back, next, now = 'sector') {
   function show() { const had = cards.contains(document.activeElement); cards.replaceChildren(...BOARD_ORDER.map(card)); if (had) cards.querySelector(`[data-b=${pick}]`).focus({ preventScroll: true }); }
   function choose(id) { A.play('select'); if (id === pick) return; pick = id; show(); }
   st.append(...header('MAP', 'SELECT YOUR MAP'), cards, backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go)); show();
+}
+// The campaign's levels. Completing one unlocks the next; ones that don't exist yet say so.
+export function level(back, next, now = CAMPAIGN[0]) {
+  theme(); kind = 'campaign'; const open = i => i < CAMPAIGN.length && (!i || progress[CAMPAIGN[i - 1]] > 0), ON = CAMPAIGN.filter((_, i) => open(i)); let pick = ON.includes(now) ? now : ON[0]; const go = () => next(pick), step = d => choose(ON[(ON.indexOf(pick) + d + ON.length) % ON.length]);
+  const { st } = screen('bg_mode', 'mode board three', { Enter: go, Escape: back, ArrowLeft: () => step(-1), ArrowRight: () => step(1) }), cards = h('div', {});
+  const card = (_, i) => { const id = CAMPAIGN[i], can = open(i), on = can && id === pick, w = 518; return h(can ? 'button' : 'div', { class: 'mcard' + (on ? ' on' : can ? ' can' : ' shut'), style: at(45 + i * 540, 140, w, 600), type: can ? 'button' : null, 'data-b': id || null, 'aria-pressed': can ? String(on) : null, 'aria-disabled': can ? null : 'true', onclick: can ? () => choose(id) : null }, h('div', { class: 'pic' }, id ? img('board_' + id) : icon('lock', 96, 'rgba(210,214,210,.5)')), h('div', { class: 'txt' }, h('b', {}, `LEVEL ${i + 1}`), h('span', {}, can ? BOARDS[id].blurb : id ? `Complete Level ${i} to unlock.` : 'Coming soon.')), can ? starRow(progress[id] || 0, 44) : null, on ? h('span', { class: 'tick' }, icon('check', 30, '#0a1518')) : null, frame(w, 600, { cuts: [20, 20, 20, 20], fill: 'none', stroke: on ? CY : 'rgba(210,214,210,.55)', sw: on ? 3.5 : 1.5, glow: on ? 'rgba(var(--c1),.5)' : null })); };
+  function show() { const had = cards.contains(document.activeElement); cards.replaceChildren(...Array.from({ length: Math.max(SLOTS, CAMPAIGN.length) }, card)); if (had) cards.querySelector(`[data-b=${pick}]`).focus({ preventScroll: true }); }
+  function choose(id) { A.play('select'); if (id === pick) return; pick = id; show(); }
+  st.append(...header('LEVEL', 'SELECT LEVEL'), cards, backButton(45, 830 + 73 / 2, back), button('CONTINUE', { x: 1345, y: 830, w: 297, hh: 73, cuts: [20, 0, 20, 0], fill: CY, stroke: CY, cls: 'pri', glow: 'rgba(var(--c1),.35)' }, go)); show();
 }
 export function team(back, next, now = 'azure') {
   let pick = now; const go = () => next(pick), step = d => choose(PLAYABLE[(PLAYABLE.indexOf(pick) + d + PLAYABLE.length) % PLAYABLE.length]); theme(pick); const { st } = screen('team_bg', 'team', { Enter: go, Escape: back, ArrowLeft: () => step(-1), ArrowRight: () => step(1) });

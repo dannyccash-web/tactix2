@@ -39,6 +39,7 @@ export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'a
   const west = BOARD.campaign || startsWest(team, foe), home = west ? SPAWNS : { player: SPAWNS.enemy, enemy: SPAWNS.player }; // each team starts under its own banners
   const s = {
     teams: { player: team, enemy: foe, west: west ? team : foe, east: west ? foe : team },
+    dormant: !!BOARD.campaign && enemy.length > 0, // the enemy waits, unseen, until spring()
     side: 'player', active: null, used: 0, acted: false, quiet: 0, over: false, winner: null, rng, last: { player: 0, enemy: 0 },
     meds: { player: meds, enemy: enemyMeds }, board,
     barrels: BARRELS.map((p, i) => ({ id: `barrel-${i}`, barrel: true, i, name: 'BARRELS', col: p.hexes[0][0], row: p.hexes[0][1], tall: !!p.tall, evade: 0, tough: 0, hp: 1, maxHp: 1 })),
@@ -52,7 +53,7 @@ export function createBattle({ player, meds = 0, enemy, enemyMeds = 0, team = 'a
   return s;
 }
 const after = (s, side, n) => { const l = alive(s, side); return l.find(u => u.n > n) || l[0]; };
-const next = (s, side) => (alive(s, other(side)).length ? other(side) : side); // with nobody on the other side, your own squad keeps taking turns
+const next = (s, side) => s.dormant ? 'player' : (alive(s, other(side)).length ? other(side) : side); // with nobody on the other side, your own squad keeps taking turns
 // The next `count` soldiers to act, starting with the active one.
 export function queue(s, count = 7) {
   const out = [s.active], last = { ...s.last }; let side = s.side;
@@ -68,6 +69,16 @@ export const alive = (s, side) => s.units.filter(u => u.hp > 0 && (!side || u.si
 export const unitAt = (s, c, r) => s.units.find(u => u.hp > 0 && u.col === c && u.row === r);
 export const other = side => (side === 'player' ? 'enemy' : 'player');
 export const stepsLeft = (s, u) => (u === s.active && !s.over ? Math.max(0, u.speed - s.used) : 0);
+
+// ---- an ambush: the enemy holds still until one of them can see, and so shoot, one of the player's soldiers.
+// The enemy with the best shot at anyone right now, or null.
+export const spotted = s => alive(s, 'enemy').flatMap(e => targets(s, e).map(t => [e, shot(s, e, t).hit])).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+// Walking to a hex: the first one on the way where that happens, or null if they get there unseen.
+export function tripped(s, u, c, r) { const p = pathTo(s, u, c, r), was = [u.col, u.row]; let at = null; for (const h of p || []) { [u.col, u.row] = h; if (spotted(s)) { at = h; break; } } [u.col, u.row] = was; return at; }
+// It begins. first: who on the enemy's side goes first.
+export function spring(s, first) { s.dormant = false; s.quiet = 0; if (first) s.last.enemy = first.n - 1; }
+// Campaign rating: one star for winning, two with half the squad or more still standing, three with nobody lost.
+export function stars(s) { if (s.winner !== 'player') return 0; const all = s.units.filter(u => u.side === 'player').length, left = alive(s, 'player').length; return left === all ? 3 : left * 2 >= all ? 2 : 1; }
 
 // Map of tile index -> { d, prev } for every tile the unit can reach.
 export function reachable(s, u, max = stepsLeft(s, u)) {

@@ -25,16 +25,17 @@ function field(s, c, r) { // walking distance from a tile, ignoring soldiers
 }
 // Walkways: how much this kind of soldier likes to be up there, and how far a tile is from the nearest one, on foot.
 // Only snipers go looking for one: in 200 simulated matches that cost their side little, while sending infantry up as well cost more.
+const high = () => BOARD.walks.length || BOARD.climb; // is there anywhere to climb to?
 export const PERCH = { sniper: 5 }; const climbs = new Map();
 function climb(s, c, r) { const k = BOARD.id + gone(s); if (!climbs.has(k)) { const d = new Map(), q = []; for (let i = 0; i < COLS * ROWS; i++) if (raised(...at(i)) === 2) { d.set(i, 0); q.push(i); } for (let h = 0; h < q.length; h++) for (const [a, b] of steps(...at(q[h]), s)) { const i = idx(a, b); if (!d.has(i)) { d.set(i, d.get(q[h]) + 1); q.push(i); } } climbs.set(k, d); } return climbs.get(k).get(idx(c, r)) ?? 99; }
-const perch = (s, u, c, r) => { const like = BOARD.walks.length && (PERCH[u.type] || 0) * (s.perch?.[u.side] ?? 1); return like ? like * Math.max(0, 1 - climb(s, c, r) / 9) * Math.max(0, 1 - Math.max(0, s.quiet - 6) * .1) : 0; };
+const perch = (s, u, c, r) => { const like = high() && (PERCH[u.type] || 0) * (s.perch?.[u.side] ?? 1); return like ? like * Math.max(0, 1 - climb(s, c, r) / 9) * Math.max(0, 1 - Math.max(0, s.quiet - 6) * .1) : 0; };
 // how good a tile is to finish on: out of danger, but heading for this soldier's best range
 function standing(s, u) {
   const nerve = Math.max(0, .9 - Math.max(0, s.quiet - 4) * .09); // the longer it stays quiet, the bolder they get
   const foes = alive(s, other(u.side)), f = foes.map(t => field(s, t.col, t.row)), best = Math.max(1, UNITS[u.type].best - Math.max(0, s.quiet - 4)), memo = new Map();
   // Snipers hang back: they'd rather stay about five hexes from the nearest enemy, creeping closer only once things go quiet.
   const keep = u.type === 'sniper' ? Math.max(2, 5 - Math.max(0, s.quiet - 6) * .5) : 0;
-  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map((m, j) => Math.min(m.get(i) ?? 99, BOARD.walks.length ? distance(c, r, foes[j].col, foes[j].row) + 2 : 99))); /* on foot, or as the bullet flies when there are walkways */ memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5 + perch(s, u, c, r)); } return memo.get(i); };
+  return (c, r) => { const i = idx(c, r); if (!memo.has(i)) { const near = Math.min(...f.map((m, j) => Math.min(m.get(i) ?? 99, high() ? distance(c, r, foes[j].col, foes[j].row) + 2 : 99))); /* on foot, or as the bullet flies when there are walkways */ memo.set(i, -exposure(s, u, c, r) * nerve - Math.max(0, near - best) * (u.type === 'sniper' ? .25 : .55) - Math.max(0, keep - near) * .5 + perch(s, u, c, r)); } return memo.get(i); };
 }
 const options = (s, u) => [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])];
 const same = (u, c, r) => u.col === c && u.row === r;

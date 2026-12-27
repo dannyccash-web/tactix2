@@ -46,7 +46,10 @@ export const BOARDS = {
 };
 export const BOARD_ORDER = ['sector', 'refinery', 'factory'];
 export const HEX = 1.5, STEP_X = HEX * 1.5, STEP_Z = HEX * Math.sqrt(3);
-// ---- the Campaign's first level: a T of bombed-out streets. Not symmetrical, and nobody else is in it yet.
+// The Campaign's levels in order; each one completed unlocks the next. SLOTS: how many the level screen shows, made or not.
+export const CAMPAIGN = ['level1'], SLOTS = 3;
+// ---- the Campaign's first level: a T of bombed-out streets. Not symmetrical.
+// foes: who is waiting and where. They hold still until one of them can see, and so shoot, one of the player's soldiers (see dormant in rules.js).
 // The long arm runs west from the crossing (20 hexes), the short arm east (10) and the start street south (9). Each corner building has a way through
 // (cut). In the left one a fallen slab (climb) leads up to a ledge with room for two (top), looking down on both streets.
 // Each wreck lies across two hexes; turn is a little extra twist, and flip points it the other way.
@@ -56,9 +59,11 @@ export const HEX = 1.5, STEP_X = HEX * 1.5, STEP_Z = HEX * Math.sqrt(3);
   cut.concat(climb.slice(1)).forEach(p => add(...p));
   // edges of the streets and the two corner buildings, in metres. The 3D level and the sight rules both use these.
   const T = { n: z(-.5), s: z(5), w: x(20) - 1.5, e: x(25) + 1.5, west: x(0) - 1.5, east: x(35) + 1.5, south: z(14), lw: x(16) - 1.65, ls: z(9.5), re: x(29) + 1.65, rs: z(9),
+    crate: [x(1), z(1.5)], cross: [(x(20) + x(25)) / 2, (z(-.5) + z(5)) / 2],
     lStreet: [x(16) - 1.15, x(17) + 1.1], lStem: [z(8) + .12, z(9.35)], rStreet: [x(28) - 1.1, x(29) + 1.15], rStem: [z(7.4), z(8.75)], wall: .36,
     ledge: { high: 3, x0: x(18) - 1.2, x1: x(20) - 1.5, z0: z(5), z1: z(6), z2: z(6.5), ramp: { x: x(19), x0: x(19) - 1.2, x1: x(20) - 1.5, z0: z(8), z1: z(6) } } };
-  BOARDS.level1 = { id: 'level1', name: 'LEVEL 1', campaign: true, cols, rows, open, climb, T, half: [], centre: [
+  BOARDS.level1 = { id: 'level1', name: 'LEVEL 1', blurb: 'Retrieve the crate.', goal: 'RETRIEVE THE CRATE', campaign: true, foe: 'vermillion', foeMeds: 1, voice: 'l1_intro',
+    foes: [{ type: 'infantry', at: [3, 1] }, { type: 'infantry', at: [34, 3] }, { type: 'grenadier', at: [2, 3] }, { type: 'sniper', at: [35, 1] }], /* none of them can see the start street */ cols, rows, open, climb, T, half: [], centre: [
     { type: 'frame', hexes: [[21, 10], [21, 11]], turn: .16 }, { type: 'sedan', hexes: [[24, 5], [24, 6]], turn: -.2 }, { type: 'suv', hexes: [[23, 1], [24, 2]], turn: .1 },
     { type: 'sedan', hexes: [[17, 0], [18, 1]], turn: .12, flip: true }, { type: 'frame', hexes: [[12, 3], [13, 3]], turn: .1 }, { type: 'sedan', hexes: [[8, 1], [9, 0]], turn: -.12 }, { type: 'sedan', hexes: [[5, 3], [6, 4]], turn: .05, flip: true },
     { type: 'frame', hexes: [[28, 1], [29, 1]], turn: .14, flip: true }, { type: 'sedan', hexes: [[32, 3], [33, 3]], turn: -.18 },
@@ -71,7 +76,7 @@ for (const b of Object.values(BOARDS)) {
   b.barrels = b.props.filter(p => p.type === 'barrels'); b.barrels.forEach((p, i) => { p.barrel = i; }); // at most 30: see gone() in sight.js
   b.blocked = new Set(b.props.filter(p => p.type !== 'barrels').flatMap(p => p.hexes.map(([c, r]) => c + r * b.cols))); // for good; barrels can be cleared
   if (b.open) { const free = new Set(b.open.map(([c, r]) => c + r * b.cols)); for (let i = 0; i < b.cols * b.rows; i++) if (!free.has(i)) b.blocked.add(i); }
-  const west = b.campaign ? b.starts : b.starts.map((n, i) => (b.along === 'z' ? [n, b.rows - (i % 2 ? 1 : 2)] : [i % 2 ? 0 : 1, n])); b.spawns = { player: west, enemy: west.map(mirror) };
+  const west = b.campaign ? b.starts : b.starts.map((n, i) => (b.along === 'z' ? [n, b.rows - (i % 2 ? 1 : 2)] : [i % 2 ? 0 : 1, n])); b.spawns = { player: west, enemy: b.foes ? b.foes.map(f => f.at) : west.map(mirror) };
   b.walks = (b.walks || []).flatMap(w => [w, { ...w, col: b.cols - 1 - w.col, from: b.rows - 1 - w.to, to: b.rows - 1 - w.from }]);
 }
 
@@ -96,6 +101,12 @@ export const lift = (c, r) => (raised(c, r) ? floorAt(...center(c, r)) : 0);
 // Can you walk between two hexes next to each other? Railings close the sides of ramps and walkways.
 export const linked = (c1, r1, c2, r2) => BOARD.climb ? !(raised(c1, r1) || raised(c2, r2)) || (rung(c1, r1) >= 0 && rung(c2, r2) >= 0 && Math.abs(rung(c1, r1) - rung(c2, r2)) === 1) : c1 === c2 || !(raised(c1, r1) || raised(c2, r2));
 
+// The wrecks and cover in blocks, as [x0, x1, z0, z1, bottom, top] in metres from the middle, the car's nose at +x. Windows and gaps are left open, so they can be shot through.
+const both = l => l.flatMap(([a, b, c, d, ...y]) => [[a, b, c, d, ...y], [a, b, -d, -c, ...y]]), BULK = {
+  sedan: { w: 4.5, d: 1.8, parts: [[-2.2, 2.2, -.86, .86, .18, .84], [.75, 2, -.75, .75, .84, .98], [-2.2, -1.5, -.75, .75, .84, .92], [-1.25, .3, -.62, .62, 1.34, 1.46], ...both([[.55, .75, .66, .78, .84, 1.12], [.35, .55, .6, .74, 1.1, 1.36], [-.38, -.28, .66, .78, .84, 1.36], [-1.45, -1.25, .6, .76, .84, 1.36], [1.18, 1.7, .6, .86, 0, .2], [-1.56, -1.04, .6, .86, 0, .2], [-.24, -.1, .2, .64, .84, 1.08], [-1.09, -.95, .2, .64, .84, 1.08]])] },
+  frame: { w: 4, d: 1.7, parts: [[-1.6, 1.1, -.76, .76, 0, .3], [1.1, 1.75, -.4, .4, .3, .96], [-1.95, -1.75, -.78, .78, .1, .72], ...both([[1.05, 1.95, .66, .8, .15, .86], [-1.95, -1.1, .66, .8, .15, .82], [.72, 1, .64, .78, .3, 1.05], [.4, .72, .6, .74, 1, 1.4], [-1.35, .4, .54, .68, 1.38, 1.5], [-.32, -.2, .62, .76, .3, 1.42], [-1.6, -1.35, .58, .74, .8, 1.42]])] },
+  suv: { w: 4.6, d: 1.9, parts: [[-2.2, 2.2, -.9, .9, .34, 1.1], [-2.1, .4, -.74, .74, 1.62, 1.78], ...both([[1, 1.75, .6, .92, 0, .36], [-1.75, -1, .6, .92, 0, .36], [.45, .65, .66, .84, 1.1, 1.64], [-.4, -.26, .7, .84, 1.1, 1.64], [-1.3, -1.16, .7, .84, 1.1, 1.64], [-2.16, -2, .66, .84, 1.1, 1.64]])] },
+  barrier: { w: 2.9, d: .82, parts: [[-1.2, 1.15, -.4, .4, 0, .2], [-1.18, 1.1, -.2, .2, .2, .95]] }, bags: { w: 2.5, d: .9, parts: [[-1.2, 1.2, -.42, .42, 0, .48], [-1.15, 1.15, -.4, .4, .48, .97]] }, package: { w: 1, d: .42, parts: [[-.5, .5, -.21, .21, 0, .4]] } };
 // ---- what blocks the view on a level with no measured shapes (see here() in sight.js): boxes as { x, z: middle, w, d: size, a: turned by, y: [bottom, top, ...] }
 export function solids() {
   const b = BOARD, t = b.T, k = t.wall, L = t.ledge, out = [], box = (x0, x1, z0, z1, ...y) => out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0, y: y.length ? y : [0, 4.8] });
@@ -106,7 +117,7 @@ export function solids() {
   box(t.w - k, t.w, L.ramp.z0, t.lStem[0]); box(t.w - k, t.w, ...t.lStem, 3, 4.8); box(t.w - k, t.w, t.lStem[1], t.ls);
   box(t.re, t.east + 2, t.s, t.s + 1); box(t.re, t.re + k, t.s + 1, t.rs); box(t.e, t.re, t.rs, t.rs + k); box(t.e, t.e + 1, t.rs + k, t.south + 2); // right of it
   box(t.e, t.rStreet[0], t.s, t.s + k); box(...t.rStreet, t.s, t.s + k, 3, 4.8); box(t.rStreet[1], t.re, t.s, t.s + k); box(t.e, t.e + k, t.s + k, t.rStem[0]); box(t.e, t.e + k, ...t.rStem, 3, 4.8); box(t.e, t.e + k, t.rStem[1], t.rs);
-  for (const p of b.props) { const q = place(p), s = { sedan: [4.5, 1.75, 0, .9], frame: [4, 1.6, 0, .6], suv: [4.5, 1.8, 0, 1.75], barrier: [2.9, .5, 0, .95], bags: [2.7, .7, 0, .98] }[p.type]; if (s) out.push({ x: q.x, z: q.z, w: s[0], d: s[1], a: q.a, y: s.slice(2) }); }
+  for (const p of b.props) { const q = place(p), s = BULK[p.type]; if (s) out.push({ x: q.x, z: q.z, w: s.w, d: s.d, a: q.a, parts: s.parts }); }
   return out;
 }
 // where a prop stands and which way it points, from the hexes it covers
