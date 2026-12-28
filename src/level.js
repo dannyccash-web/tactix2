@@ -62,7 +62,7 @@ export const CAMPAIGN = ['level1'], SLOTS = 3;
     crate: [x(1), z(1.5)], cross: [(x(20) + x(25)) / 2, (z(-.5) + z(5)) / 2],
     lStreet: [x(16) - 1.15, x(17) + 1.1], lStem: [z(8) + .12, z(9.35)], rStreet: [x(28) - 1.1, x(29) + 1.15], rStem: [z(7.4), z(8.75)], wall: .36,
     ledge: { high: 3, x0: x(18) - 1.2, x1: x(20) - 1.5, z0: z(5), z1: z(6), z2: z(6.5), ramp: { x: x(19), x0: x(19) - 1.2, x1: x(20) - 1.5, z0: z(8), z1: z(6) } } };
-  BOARDS.level1 = { id: 'level1', name: 'LEVEL 1', blurb: 'Retrieve the crate.', goal: 'RETRIEVE THE CRATE', campaign: true, foe: 'vermillion', foeMeds: 1, voice: 'l1_intro',
+  BOARDS.level1 = { id: 'level1', name: 'LEVEL 1', blurb: 'Retrieve the crate.', goal: 'RETRIEVE THE CRATE', campaign: true, tutorial: true, foe: 'vermillion', foeMeds: 1, voice: 'l1_intro',
     foes: [{ type: 'infantry', at: [3, 1] }, { type: 'infantry', at: [34, 3] }, { type: 'grenadier', at: [2, 3] }, { type: 'sniper', at: [35, 1] }], /* none of them can see the start street */ cols, rows, open, climb, T, half: [], centre: [
     { type: 'frame', hexes: [[21, 10], [21, 11]], turn: .16 }, { type: 'sedan', hexes: [[24, 5], [24, 6]], turn: -.2 }, { type: 'suv', hexes: [[23, 1], [24, 2]], turn: .1 },
     { type: 'sedan', hexes: [[17, 0], [18, 1]], turn: .12, flip: true }, { type: 'frame', hexes: [[12, 3], [13, 3]], turn: .1 }, { type: 'sedan', hexes: [[8, 1], [9, 0]], turn: -.12 }, { type: 'sedan', hexes: [[5, 3], [6, 4]], turn: .05, flip: true },

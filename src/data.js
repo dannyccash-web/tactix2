@@ -40,10 +40,11 @@ export const BARREL_BLAST = 6;
 
 export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 5 };
 
+// playable: finished, and used by the computer. unlock: the Campaign level that makes it yours to play ('later': none does yet).
 export const TEAMS = {
   azure:      { id: 'azure',      name: 'AZURE SKY',      color: '#35e6ee', units: ['infantry', 'sniper', 'elite'], focus: 'SPEED',  blurb: 'Rapid movement and precision.', playable: true },
-  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', units: ['infantry', 'sniper', 'grenadier'], focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true },
-  xyrlox:     { id: 'xyrlox',     name: 'XYRLOX',     color: '#b97cff', units: ['infantry', 'sniper', 'shock_trooper'], focus: 'CONTROL', blurb: 'Relic tech that stops the enemy cold.', playable: true },
+  vermillion: { id: 'vermillion', name: 'VERMILLION', color: '#ff5d47', units: ['infantry', 'sniper', 'grenadier'], focus: 'DAMAGE', blurb: 'Heavy firepower and brute force.', playable: true, unlock: 'level1', note: 'COMPLETE LEVEL 1' },
+  xyrlox:     { id: 'xyrlox',     name: 'XYRLOX',     color: '#b97cff', units: ['infantry', 'sniper', 'shock_trooper'], focus: 'CONTROL', blurb: 'Relic tech that stops the enemy cold.', playable: true, unlock: 'later', note: 'PLAY TO UNLOCK' },
   magma:      { id: 'magma',      name: 'MAGMA',      color: '#f08a2c', playable: false, note: 'PLAY TO UNLOCK' },
   virent:     { id: 'virent',     name: 'VIRENT',     color: '#5fd35a', playable: false, note: 'PLAY TO UNLOCK' },
 };

@@ -1,4 +1,4 @@
-import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL } from './data.js';
+import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL, TEAMS } from './data.js';
 // every accent colour comes from these, so picking a team recolours the interface: yours first, the other side second
 const HUES = { azure: ['#35e6ee', '53,230,238', '16,84,92', '6,30,34'], vermillion: ['#ff5d47', '255,93,71', '104,34,26', '44,14,12'], xyrlox: ['#b97cff', '185,124,255', '62,34,98', '24,13,40'] };
 export const hue = t => HUES[t][0];
@@ -29,23 +29,30 @@ export const icon = (n, s = 28, c) => h('span', { class: 'ic', style: { width: s
 // a rating out of three
 export const starRow = (n, s = 34) => h('span', { class: 'stars', role: 'img', 'aria-label': `${n} of 3 stars` }, [0, 1, 2].map(i => { const e = icon('star', s); if (i < n) e.classList.add('on'); return e; }));
 export function modal(title, body, { w = 720, onclose, actions = [], cls = '' } = {}) {
-  const close = () => { m.remove(); removeEventListener('keydown', key, true); onclose?.(); }; const key = e => { if (e.key !== 'Escape' || [...document.querySelectorAll('.modal')].pop() !== m) return; e.stopImmediatePropagation(); e.preventDefault(); A.play('click'); close(); };
-  const m = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet', style: { width: w + 'px' } }, h('h2', {}, title), h('div', { class: 'body' }, body), h('div', { class: 'acts' }, ...actions.map(([l, f, p, w = 210]) => button(l, { w, hh: 56, cuts: [12, 0, 12, 0], cls: p ? 'pri' : '', stroke: p ? '#35e6ee' : undefined, fill: p ? '#35e6ee' : undefined }, () => { if (f?.() !== false) close(); })))));
-  addEventListener('keydown', key, true); $ui().append(m); m.querySelector('button')?.focus({ preventScroll: true }); m.close = close; return m;
+  const close = () => { m.remove(); removeEventListener('keydown', key, true); onclose?.(); }; const key = e => { if ([...document.querySelectorAll('.modal')].pop() !== m) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (e.repeat || performance.now() - born < 250) return; A.play('click'); close(); } else if (e.key === 'Enter' && !e.repeat && !m.contains(document.activeElement?.closest('button,input'))) { e.stopImmediatePropagation(); e.preventDefault(); (m.querySelector('.acts .pri') || m.querySelector('.acts .btn'))?.click(); } }, born = performance.now();
+  const m = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet', tabindex: '-1', style: { width: w + 'px' } }, h('h2', {}, title), h('div', { class: 'body' }, body), h('div', { class: 'acts' }, ...actions.map(([l, f, p, w = 210]) => button(l, { w, hh: 56, cuts: [12, 0, 12, 0], cls: p ? 'pri' : '', stroke: p ? 'var(--cy)' : undefined, fill: p ? 'var(--cy)' : undefined }, () => { if (f?.() !== false) close(); })))));
+  addEventListener('keydown', key, true); $ui().append(m); m.querySelector('.sheet').focus({ preventScroll: true }); /* not a button, which would show an outline; Enter still picks the main one */ m.close = close; return m;
 }
 // ---- saved settings and record
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }; const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 50, invert: false, quality: 'high', motion: true, briefed2: false });
+export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 50, invert: false, quality: 'high', motion: true, tutorial: true, tips: {} }); // tips: the tutorial pop-ups already seen
 export const record = load('tactix2.v2.record', { played: 0, wins: 0, losses: 0, shots: 0, hits: 0, kills: 0, lost: 0, streak: 0, topStreak: 0 });
 export const progress = load('tactix2.v2.campaign', {}); // best stars for each campaign level completed
+export const unlocked = t => !!TEAMS[t].playable && (!TEAMS[t].unlock || progress[TEAMS[t].unlock] > 0);
+const told = load('tactix2.v2.unlocks', {}); // teams whose unlocking has been announced
+// the next newly unlocked team to announce, if any
+export const freshTeam = () => Object.keys(TEAMS).find(t => TEAMS[t].unlock && unlocked(t) && !told[t]); export const announced = t => { told[t] = true; save('tactix2.v2.unlocks', told); };
 export const store = () => { save('tactix2.v2.campaign', progress); save('tactix2.v2.settings', settings); save('tactix2.v2.record', record); };
 export const applyAudio = () => { A.volume('music', settings.music / 100); A.volume('sfx', settings.sfx / 100); };
 export function settingsBody(onChange = () => {}) {
-  const ch = (k, v) => { settings[k] = v; store(); applyAudio(); onChange(k); };
+  const ch = (k, v) => { settings[k] = v; if (k === 'tutorial' && v) settings.tips = {}; /* switched on: start over */ store(); applyAudio(); onChange(k); };
   const range = (l, k) => { const o = h('output', {}, String(settings[k])); return h('label', { class: 'set' }, h('span', {}, l), h('input', { type: 'range', min: 0, max: 100, value: settings[k], oninput: e => { o.textContent = e.target.value; ch(k, +e.target.value); } }), o); };
   const seg = (l, k, opts) => { const box = h('div', { class: 'seg', role: 'group', 'aria-label': l }); opts.forEach(([v, t]) => box.append(h('button', { type: 'button', 'aria-pressed': String(settings[k] === v), onclick: e => { [...box.children].forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); A.play('select'); ch(k, v); } }, t))); return h('div', { class: 'set' }, h('span', {}, l), box); };
-  return [range('MUSIC', 'music'), range('EFFECTS', 'sfx'), range('LOOK SENSITIVITY', 'sens'), seg('INVERT LOOK', 'invert', [[false, 'OFF'], [true, 'ON']]), seg('GRAPHICS', 'quality', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']]), seg('CAMERA SHAKE', 'motion', [[true, 'ON'], [false, 'OFF']])];
+  return [range('MUSIC', 'music'), range('EFFECTS', 'sfx'), range('LOOK SENSITIVITY', 'sens'), seg('INVERT LOOK', 'invert', [[false, 'OFF'], [true, 'ON']]), seg('GRAPHICS', 'quality', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']]), seg('CAMERA SHAKE', 'motion', [[true, 'ON'], [false, 'OFF']]), seg('TUTORIAL', 'tutorial', [[true, 'ON'], [false, 'OFF']])];
 }
+const KEYS = `<dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a space / fire</dd><dt>W A S D</dt><dd>Move one space</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>R</dt><dd>Aim at the next clear shot</dd><dt>M</dt><dd>Use a med pack</dd>${TACTICAL ? '<dt>Tab</dt><dd>Tactical view</dd>' : ''}<dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>End this soldier's turn</dd><dt>Esc</dt><dd>Open or close the menu</dd></dl>`;
+// the menu during a match: settings on the left, controls on the right
+export const menuBody = onChange => h('div', { class: 'menu2' }, h('section', {}, h('h3', {}, 'SETTINGS'), ...settingsBody(onChange)), h('section', { class: 'rules keys', html: '<h3>CONTROLS</h3>' + KEYS }));
 export const rulesBody = () => h('div', { class: 'rules', html: `<div>
 <section><h3>TURNS</h3><p><b>One soldier at a time, alternating sides.</b> Your first soldier goes, then the enemy's first, then your second, and so on down each roster.</p><p>On a soldier's turn, move up to their speed and make <b>one attack</b>, in any order. You can move, shoot, then move again.</p></section>
 <section><h3>COMBAT</h3><p>You can attack any enemy you have a clear shot at. Obstacles block shots, and so do other soldiers on either side.</p><p><b>An adjacent target is always hit, for full damage.</b> Both fall with distance. Snipers hold up best; Elites lose damage fastest.</p><p><b>Range</b> is how well a shot holds up over distance. <b>Evasiveness</b> makes a soldier harder to hit from a distance. <b>Toughness</b> cuts the damage of every hit, even up close.</p><p><b>A Grenadier's hit also does 2 damage to everyone next to the target, your own soldiers and the Grenadier included.</b> <b>A Shock Trooper's hit stuns:</b> the target loses their next turn. Aim at any soldier to see their stats.</p></section>
@@ -54,4 +61,4 @@ export const rulesBody = () => h('div', { class: 'rules', html: `<div>
 <section><h3>MED PACK</h3><p>Restores 5 HP to the soldier whose turn it is. Using one is free: they can still move and attack.</p></section>
 <section><h3>BARRELS</h3><p>Shoot them and they explode. <b>Everyone on a hex next to them takes 6 damage, your own soldiers too,</b> and any barrels there go up as well. They're marked orange on the minimap.</p></section>
 <section><h3>WIN</h3><p>Eliminate the enemy squad.</p></section>
-<section class="keys"><h3>CONTROLS</h3><dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a hex / fire</dd><dt>W A S D</dt><dd>Step one hex</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>R</dt><dd>Aim at the next clear shot</dd><dt>M</dt><dd>Use a med pack</dd>${TACTICAL ? '<dt>Tab</dt><dd>Tactical view</dd>' : ''}<dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>End this soldier's turn</dd><dt>Esc</dt><dd>Free the cursor, then pause</dd></dl></section></div>` });
+</div>` });

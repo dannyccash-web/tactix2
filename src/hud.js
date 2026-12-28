@@ -23,6 +23,8 @@ export class HUD {
     const right = place(h('div', { class: 'pr' }, frame(463, PH, { pts: [[34, 1], [449, 1], [462, 14], [462, PH - 14], [449, PH - 1], [18, PH - 1], [1, PH - 19], [1, 40]], fill: 'rgba(9,14,18,.80)' }), this.info, this.b1, this.b2 || ''), { right: '12px', bottom: '18px', width: '463px', height: PH + 'px' });
      this.cardE = h('div', { class: 'card' }); this.ban = h('div', { class: 'ban' }); this.toastE = h('div', { class: 'toast', role: 'status' });
     S.append(this.scope, this.vig, this.world, this.cross, this.hitm, top, mm, this.roster, left, this.pows, right, this.cardE, this.ban, this.toastE, this.hint, this.feed);
+    // the menu, top right; and the tutorial's pop-ups, which cover the screen so the next click anywhere closes them
+    this.tipE = h('div', { class: 'tipl', onpointerdown: e => { e.preventDefault(); on.tip(e); } }); S.append(this.tipE, h('button', { class: 'mbtn', type: 'button', 'aria-label': 'Menu', onclick: e => { e.currentTarget.blur(); on.menu(); } }, h('span', { html: '<i></i><i></i><i></i>' }), h('small', {}, 'ESC')));
     // radio messages: who's speaking, and the words. For the opening shot: black bars and a way to skip it.
     this.who = h('b', {}); this.line = h('p', {}); this.radioE = h('div', { class: 'radio', role: 'status' }, h('span', { class: 'wave', html: '<i></i>'.repeat(7) }), h('div', {}, this.who, this.line)); S.append(h('div', { class: 'bar t' }), h('div', { class: 'bar b' }), h('div', { class: 'skip' }, 'CLICK TO SKIP'), this.radioE); this.tags = new Map(); this.bgMap();
   }
@@ -64,5 +66,7 @@ export class HUD {
   cut() { this.feed.className = 'feed'; void this.feed.offsetWidth; this.feed.className = 'feed go'; }
   banner(t, s, en) { this.ban.className = 'ban'; void this.ban.offsetWidth; this.ban.replaceChildren(h('b', {}, t), h('span', {}, s || '')); this.ban.className = 'ban go' + (en ? ' en' : ''); }
   radio(who, line) { this.radioE.classList.toggle('on', !!who); if (!who) return; if (this.who.textContent !== who) this.who.textContent = who; if (this.line.textContent !== line) this.line.textContent = line; }
+  // a tutorial pop-up, with the part of the screen it's about lit; nothing closes it
+  tip(t) { for (const e of this.root.querySelectorAll('.lit')) e.classList.remove('lit'); this.tipE.className = 'tipl' + (t ? ' on' : ''); if (!t) return; if (t.mark) this.root.querySelector('.' + t.mark)?.classList.add('lit'); this.tipE.replaceChildren(h('div', { class: 'tipc', role: 'dialog', 'aria-label': t.title }, h('small', {}, 'TUTORIAL'), h('h3', {}, t.title), h('p', { html: t.text }), t.foot ? h('p', { class: 'ft' }, t.foot) : null, h('span', {}, 'CLICK TO CONTINUE'))); }
   toast(t) { this.toastE.textContent = t; this.toastE.className = 'toast'; void this.toastE.offsetWidth; this.toastE.className = 'toast go'; }
 }
