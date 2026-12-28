@@ -1,6 +1,6 @@
 // Interface and weapon sounds are Danny's own files (assets/snd_*.mp3; the Shock Trooper's is snd_electricity.mp3, from tactix_electricity.mp3). So is the music, streamed from
 // assets/Tactix_Theme.mp3 (menus), Tactix_Battle.mp3 (matches), Tactix_Win.mp3 and Tactix_Loss.mp3 (results). Ricochet and death come from Tactix v1. Wind, impacts and the other small cues are synthesised here.
-import { bytes } from './assets.js';
+import { bytes, stream } from './assets.js';
 // at = seconds of near-silence to skip at the start of the file, so the sound lands on the click or muzzle flash
 const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 }, grenade_launcher: { g: .8, at: .035 }, electricity: { g: .85, at: .03 } };
 // Danny's running loop: when each footfall lands, in seconds. The soldiers' feet change on these.
@@ -11,9 +11,10 @@ let ctx, master, sfx, ui, noise, wind, live = false; const buf = {}, vol = { mus
 function init() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C || ctx) return; ctx = new C(); master = ctx.createDynamicsCompressor(); master.connect(ctx.destination); sfx = ctx.createGain(); ui = ctx.createGain(); sfx.gain.value = ui.gain.value = vol.sfx; sfx.connect(master); ui.connect(master);
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  for (const n of ['vo_l1_intro', 'vo_ambush', 'vo_victory']) ctx.decodeAudioData(bytes(n)).then(b => buf[n] = b).catch(e => console.error('voice', n, e));
-  for (const n of ['snd_select', 'snd_click', 'snd_sniper', 'snd_assault_rifle', 'snd_pistol', 'snd_grenade_launcher', 'snd_electricity', 'snd_running', 'sfx_ricochet', 'sfx_death']) ctx.decodeAudioData(bytes(n)).then(b => buf[n.slice(4)] = b).catch(e => console.error('sound', n, e));
+  ready(['snd_select', 'snd_click']);
 }
+// Get these sounds ready to play. A radio message keeps its whole name (vo_ambush); the rest drop the first part (snd_click is 'click').
+const decoded = {}; export const ready = list => (ctx ? Promise.all(list.map(n => (decoded[n] ||= bytes(n).then(b => ctx.decodeAudioData(b)).then(b => { buf[n.startsWith('vo_') ? n : n.slice(4)] = b; }).catch(e => { delete decoded[n]; console.error('sound', n, e); })))) : Promise.resolve());
 init(); // decoded up front so the very first click is heard
 export function unlock() { if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); live = true; if (track?.paused && !held) start(track); }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock, true);
@@ -24,7 +25,7 @@ const start = a => a.play().catch(() => {});
 function fade(a, to, sec, done) { clearInterval(a.fader); const from = a.mix ?? 0, t0 = performance.now(), set = () => { const k = sec ? Math.min(1, (performance.now() - t0) / 1000 / sec) : 1; a.mix = from + (to - from) * k; a.volume = a.mix * vol.music * LEVEL[a.id]; if (k === 1) { clearInterval(a.fader); done?.(); } }; a.fader = setInterval(set, 40); set(); }
 export function music(n) {
   if (n === name) return; name = n; const old = track; track = null; if (old) fade(old, 0, .7, () => { old.pause(); old.removeAttribute('src'); old.load(); });
-  if (!n) return; const a = track = new Audio(`assets/Tactix_${n}.mp3`); a.id = n; a.loop = !ONCE.includes(n); if (!a.loop) a.onended = () => { if (track === a) music('Theme'); }; a.preload = 'auto'; a.onerror = () => console.error('music', n); fade(a, 1, a.loop ? .7 : .05); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
+  if (!n) return; const from = stream('Tactix_' + n), a = track = new Audio(from.shift()); a.id = n; a.loop = !ONCE.includes(n); if (!a.loop) a.onended = () => { if (track === a) music('Theme'); }; a.preload = 'auto'; a.onerror = () => { if (track !== a) return; if (from.length) { a.src = from.shift(); start(a); } else console.error('music', n); }; fade(a, 1, a.loop ? .7 : .05); start(a); window.__music = () => track && { id: track.id, playing: !track.paused, time: track.currentTime, volume: track.volume, error: track.error?.code };
 }
 let talk = null; // a radio message being played
 let held = false; // paused: the battle goes quiet, menu buttons don't

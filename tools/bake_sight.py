@@ -11,7 +11,7 @@ def capture(board):
     """the level's triangles inside the board's edge, as [which barrel stack or -1, alpha test, x y z u v ...]"""
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); g = b.new_page(viewport={'width': 640, 'height': 400})
-        g.add_init_script("window.__noPause=true;localStorage.setItem('tactix2.v2.settings',JSON.stringify({briefed2:true,quality:'low'}))"); g.goto('file://' + R + '/index.html'); g.wait_for_selector('.start')
+        g.add_init_script("window.__noPause=true;localStorage.setItem('tactix2.v2.settings',JSON.stringify({briefed2:true,quality:'low'}))"); g.goto('file://' + R + '/Tactix_offline.html'); g.wait_for_selector('.start')
         g.keyboard.press('Enter'); g.wait_for_timeout(300); g.keyboard.press('Enter'); g.wait_for_timeout(300); g.click(f'[data-b={board}]'); g.keyboard.press('Enter'); g.wait_for_timeout(300); g.keyboard.press('Enter'); g.wait_for_timeout(300)
         g.click('[data-f=cinfantry]'); g.click('text=READY'); g.wait_for_function('window.__battle', timeout=90000)
         got = g.evaluate("""([LX,LZ])=>{const res=[];__battle.gfx.world.scene.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.material.isShaderMaterial||m.userData.soldier||!m.geometry.attributes.position||!m.castShadow)return;m.updateWorldMatrix(true,false);const p=m.geometry.attributes.position,uv=m.geometry.attributes.uv,ix=m.geometry.index,n=ix?ix.count:p.count,v=m.position.clone(),V=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);V.push([v.x,v.y,v.z])}
