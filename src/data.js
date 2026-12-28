@@ -1,7 +1,7 @@
 // All game balance lives here. Values carried over from Tactix 2 (v1).
 export const SQUAD_BUDGET = 15;
 export const POWERUP_CAP = 5;
-// Accuracy: a shot loses 16% for every hex past the first, less 4/3% per point (9 loses 4%, 6 loses 8%, 3 loses 12%).
+// Accuracy: a shot loses 16% for every hex past the first, less 4/3% per point (10 loses 2.7%, 9 loses 4%, 6 loses 8%, 3 loses 12%).
 export const accuracyLoss = acc => 16 - acc * 4 / 3;
 export const EVASIVENESS = .07; // each point of the target's Evasiveness makes accuracy fall this much faster with distance (.07 = 7%)
 export const TOUGHNESS = .07;   // each point of the target's Toughness takes this share off the damage of a hit (.07 = 7%)
@@ -12,7 +12,7 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 //       adjacent and it only goes down from there: slowest for the Sniper, fastest for the Elite, Infantry in between.
 export const UNITS = {
   infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, acc: 5, evade: 2, tough: 0, dmg: [[2, 4], [6, 3], [99, 2]], hp: 10, best: 3, shots: 7 },
-  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, acc: 9, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 10, best: 6, shots: 1 },
+  sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, acc: 10, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 9, best: 6, shots: 1 },
   elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, acc: 7, evade: 5, tough: 2, dmg: [[1, 8], [2, 6], [3, 4], [5, 3], [99, 2]], hp: 12, best: 4, shots: 1 },
   // splash: a hit also does this much to everyone on a hex next to the target, whichever side they're on, the grenadier included. Walls stop it.
   grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, acc: 4, evade: 6, tough: 3, dmg: [[2, 6], [5, 5], [99, 2]], hp: 13, best: 2, shots: 1, splash: 2 },
