@@ -110,10 +110,11 @@ export function move(s, u, c, r) {
   return p;
 }
 
-// see: not fully behind an obstacle. by: the soldier covering what would show. sight: part of them is in plain view, so they can be shot.
+// see: not fully behind an obstacle. by: the soldier covering what would show. sight: enough of them is in plain view, so they can be shot.
+// It has to work both ways: nobody is shot by someone they couldn't see from where they stand.
 export function shot(s, u, t, c = u.col, r = u.row) {
-  const d = distance(c, r, t.col, t.row), { see, by, clear } = look(s, u, t, c, r);
-  return { d, see, by, sight: clear, hit: hitChance(u.type, d, t.evade), dmg: t.barrel ? 0 : damageAt(u.type, d, t.tough) };
+  const d = distance(c, r, t.col, t.row), { see, by, clear } = look(s, u, t, c, r), back = !see || !!t.barrel || lineOfSight(t.col, t.row, c, r, s);
+  return { d, see: see && back, by: back ? by : null, sight: clear && back, hit: hitChance(u.type, d, t.evade), dmg: t.barrel ? 0 : damageAt(u.type, d, t.tough) };
 }
 export const targets = (s, u, c = u.col, r = u.row) => alive(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
 // barrels in plain view, which can be shot like a soldier
@@ -122,8 +123,8 @@ export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
 // whether a hit from this far away also stuns
 export const stuns = (u, d) => { const k = UNITS[u.type].stun; return k === true || d <= (k || 0); };
-// enemies next to the target, who a grenade also catches
-export const splashed = (s, u, t) => (UNITS[u.type].splash ? alive(s, t.side).filter(x => x !== t && distance(x.col, x.row, t.col, t.row) === 1) : []);
+// Everyone next to the target, who a grenade also catches: enemies, teammates and the shooter (standing at c, r). Not through a wall.
+export const splashed = (s, u, t, c = u.col, r = u.row) => (UNITS[u.type].splash && !t.barrel ? alive(s).filter(x => { if (x === t) return false; const [a, b] = x === u ? [c, r] : [x.col, x.row]; return distance(a, b, t.col, t.row) === 1 && (lineOfSight(t.col, t.row, a, b, s) || lineOfSight(a, b, t.col, t.row, s)); }) : []);
 // Barrels a hit sets off: the one that was shot, or any next to a soldier hit by a grenade.
 const lit = (s, u, t) => (t.barrel ? [t] : UNITS[u.type].splash ? s.barrels.filter(b => b.hp > 0 && distance(b.col, b.row, t.col, t.row) === 1) : []);
 // What a hit on t would set off, in order: each barrel stack and who its blast catches, of either side. One blast sets off the next.

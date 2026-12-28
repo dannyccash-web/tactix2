@@ -3,7 +3,7 @@
 import { CELL, TALL, SHAPES, OBSTACLES, MASKS } from './sightdata.js'; import { COLS, BOARD, center, lift, solids } from './level.js'; import { ART } from './data.js';
 export const EYE = 1.68;
 const PX = 1.86 / 539, FEET = 557, W = 64, H = 48, STEP = 12 * PX; // a sprite cell is 768 x 576 pixels, sampled every 12 (about 4 cm)
-const ENOUGH = 1; // samples (about 4 x 4 cm each) that must show before a soldier counts as visible
+const ENOUGH = 12; // samples (about 4 x 4 cm each) that must show before a soldier counts as visible: about a hand's worth, so nobody is shot through a crack
 const lat = i => (i + .5 - W / 2) * STEP, high = j => (FEET - (j + .5) * 12) * PX, J0 = Math.floor(FEET / 12);
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const built = {};

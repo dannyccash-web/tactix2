@@ -10,7 +10,14 @@ const daze = (u, t, q) => (stuns(u, q.d) && !t.stunned && q.dmg < t.hp ? 1.2 + U
 const screened = (s, u, t, c = u.col, r = u.row) => distance(c, r, t.col, t.row) === 2 && neighbors(c, r).some(([a, b]) => { const x = distance(a, b, t.col, t.row) === 1 && unitAt(s, a, b); return x && x !== u && x.side === u.side && x.hp > 0; });
 // what the barrels a shot sets off would be worth: the enemies they'd catch, less anyone of ours (standing at c, r if that's the shooter)
 const boom = (s, u, t, c, r) => chain(s, u, t).reduce((n, { barrel: b }) => n + alive(s).reduce((m, x) => { const d = x === u ? distance(c, r, b.col, b.row) : distance(x.col, x.row, b.col, b.row); return d === 1 ? m + gain(x, blastOn(x)) * (x.side === u.side ? -1.4 : 1) : m; }, 0), 0);
-const worth = (s, u, t, c, r) => { if (!t.barrel && screened(s, u, t, c, r)) return 0; const q = shot(s, u, t, c, r); if (t.barrel) return q.sight ? q.hit / 100 * boom(s, u, t, c, r) : 0; return q.sight ? q.hit / 100 * splashed(s, u, t).reduce((n, x) => n + gain(x, toughen(UNITS[u.type].splash, x.tough)), gain(t, q.dmg) + daze(u, t, q) + (UNITS[u.type].splash ? boom(s, u, t, c, r) : 0)) : 0; };
+// A grenade that would also catch its own side is a last resort: worth a little, so it's fired if there's nothing else, but never as much as a
+// clean shot from here or from another hex. Worth nothing if it would kill one of their own without killing the target.
+const LAST_RESORT = .15;
+const worth = (s, u, t, c, r) => {
+  if (!t.barrel && screened(s, u, t, c, r)) return 0; const q = shot(s, u, t, c, r); if (!q.sight) return 0; if (t.barrel) return q.hit / 100 * boom(s, u, t, c, r);
+  let v = gain(t, q.dmg) + daze(u, t, q); if (!UNITS[u.type].splash) return q.hit / 100 * v;
+  const hurt = splashed(s, u, t, c, r).map(x => [x, toughen(UNITS[u.type].splash, x.tough)]), own = hurt.filter(([x]) => x.side === u.side), b = boom(s, u, t, c, r); for (const [x, n] of hurt) if (x.side !== u.side) v += gain(x, n);
+  if (own.length) { if (b < 0 || (q.dmg < t.hp && own.some(([x, n]) => n >= x.hp))) return 0; return q.hit / 100 * v * LAST_RESORT / own.length; } return q.hit / 100 * (v + b); };
 // barrels worth a look: only those with someone from the other side next to them, or next to a barrel they'd set off
 const fuses = (s, u) => s.barrels.filter(b => b.hp > 0 && chain(s, u, b).some(k => k.hurt.some(x => x.side !== u.side)));
 const bestShot = (s, u, c, r) => Math.max(0, ...alive(s, other(u.side)).map(t => worth(s, u, t, c, r)), ...fuses(s, u).map(b => worth(s, u, b, c, r)));
@@ -52,7 +59,7 @@ export function planApproach(s, u) {
   }
   return pick && !same(u, ...pick) ? pick : null;
 }
-export const planAttack = (s, u) => (canAct(s, u) ? [...targets(s, u).filter(t => !screened(s, u, t) && worth(s, u, t, u.col, u.row) >= 0), ...(b => barrelTargets(s, u).filter(x => b.has(x) && worth(s, u, x, u.col, u.row) > 0))(new Set(fuses(s, u)))].sort((a, b) => worth(s, u, b, u.col, u.row) - worth(s, u, a, u.col, u.row))[0] || null : null);
+export const planAttack = (s, u) => (canAct(s, u) ? [...targets(s, u).filter(t => !screened(s, u, t) && worth(s, u, t, u.col, u.row) > 0), ...(b => barrelTargets(s, u).filter(x => b.has(x) && worth(s, u, x, u.col, u.row) > 0))(new Set(fuses(s, u)))].sort((a, b) => worth(s, u, b, u.col, u.row) - worth(s, u, a, u.col, u.row))[0] || null : null);
 // Second leg: with the action spent, use what movement is left to get somewhere better.
 export function planRetreat(s, u) {
   const stand = standing(s, u); let pick = null, top = stand(u.col, u.row) + .15;

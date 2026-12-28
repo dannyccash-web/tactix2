@@ -3,7 +3,7 @@
 Turn-based squad combat seen through your soldiers' eyes. Version 2: Azure Sky, Vermillion or Xyrlox squad, Melee, three maps (Sector A-3, the Refinery and the Factory). Each match puts you against one of the other two teams. The Campaign is played as Azure Sky: each level opens with radio orders, ends with a star rating, and unlocks the next. Level 1 is a T of bombed-out streets where Vermillion lies in wait.
 
 ## Play
-Open `index.html` in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
+Open `Tactix_offline.html` (or `index.html`, which sends you to it) in Chrome, Edge, Firefox or Safari. No server or internet is needed. Keep the `assets` folder next to it: the music plays from there.
 
 ## Change it
 | To change | Edit |

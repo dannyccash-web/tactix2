@@ -35,7 +35,7 @@ for board, HX, HZ, TALL, LAYERS in (('sector', 18, 13.5, 2.112, 64), ('refinery'
             if at: P = P[alpha[np.clip(((1 - P[:, 4]) * AH).astype(int), 0, AH - 1), np.clip((P[:, 3] * AW).astype(int), 0, AW - 1)] > 127] # only the SUV is cut out by its texture
             x = ((P[:, 0] + HX) / CELL).astype(int); z = ((P[:, 2] + HZ) / CELL).astype(int); np.maximum.at(H, (z, x), P[:, 1]); V[z, x, np.clip((P[:, 1] / TALL * LAYERS).astype(int), 0, LAYERS - 1)] = True
     names = sorted(layers)
-    for b in names: H, V = layers[b]; H[H < .36] = 0; V[H == 0] = False # loose rubble doesn't hide anyone
+    for b in names: H, V = layers[b]; low = H < .36; low &= np.abs((np.arange(NX) + .5) * CELL - HX)[None] < (11.2 if board == 'factory' else 1e9); H[low] = 0; V[H == 0] = False # loose rubble doesn't hide anyone; the low ends of the Factory's ramps, out past 11.2 m, do
     prof, ids = np.unique(np.concatenate([np.zeros((1, LAYERS // 8), np.uint8)] + [np.packbits(layers[b][1], axis=2).reshape(-1, LAYERS // 8) for b in names]), axis=0, return_inverse=True); ids = ids.ravel()[1:].reshape(len(names), NZ, NX); assert not prof[0].any() and len(prof) < 65536; print(board, len(prof), 'column shapes'); out = []
     for l, b in enumerate(names):
         n, lab, st, _ = cv2.connectedComponentsWithStats((cv2.morphologyEx(layers[b][0], cv2.MORPH_CLOSE, np.ones((9, 9))) > 0).astype(np.uint8))

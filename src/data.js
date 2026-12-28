@@ -11,10 +11,10 @@ export const MIN_HIT = 5;       // no shot in line of sight is ever hopeless
 // dmg:  [up to this many hexes, damage] in order; the last entry covers everything further away. Full damage is always
 //       adjacent and it only goes down from there: slowest for the Sniper, fastest for the Elite, Infantry in between.
 export const UNITS = {
-  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, acc: 5, evade: 2, tough: 0, dmg: [[2, 5], [6, 3], [99, 2]], hp: 10, best: 3, shots: 7 },
+  infantry: { id: 'infantry', name: 'INFANTRY', cost: 2, speed: 5, acc: 5, evade: 2, tough: 0, dmg: [[2, 4], [6, 3], [99, 2]], hp: 10, best: 3, shots: 7 },
   sniper:   { id: 'sniper',   name: 'SNIPER',   cost: 4, speed: 3, acc: 9, evade: 0, tough: 0, dmg: [[5, 6], [99, 5]], hp: 10, best: 6, shots: 1 },
   elite:    { id: 'elite',    name: 'ELITE',    cost: 5, speed: 7, acc: 7, evade: 5, tough: 2, dmg: [[1, 8], [2, 6], [3, 4], [5, 3], [99, 2]], hp: 12, best: 4, shots: 1 },
-  // splash: a hit also does this much to every enemy on a hex next to the target.
+  // splash: a hit also does this much to everyone on a hex next to the target, whichever side they're on, the grenadier included. Walls stop it.
   grenadier: { id: 'grenadier', name: 'GRENADIER', cost: 6, speed: 3, acc: 4, evade: 6, tough: 3, dmg: [[2, 6], [5, 5], [99, 2]], hp: 13, best: 2, shots: 1, splash: 2 },
   // stun: a hit also costs the target their next turn (true), or only from up to this many hexes away. Nobody is stunned twice over.
   // Tuned December 24, 2026 from the draft (Toughness 3, HP 12, 8 damage adjacent): with those, his squads won 86% of simulated matches.
