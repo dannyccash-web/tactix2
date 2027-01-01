@@ -23,7 +23,7 @@ export const UNITS = {
 
 // The crate carrier you escort on Campaign level 2. He has no weapon and moves by himself (planEscort in ai.js). Kept out of the list, since
 // nobody can pick him and his numbers shouldn't count when soldiers are compared. cost: only how much the enemy wants him down.
-Object.defineProperty(UNITS, 'carrier', { value: { id: 'carrier', name: 'CRATE CARRIER', cost: 4, speed: 4, acc: 0, evade: 3, tough: 3, dmg: [[99, 0]], hp: 15, best: 1, shots: 0 } });
+Object.defineProperty(UNITS, 'carrier', { value: { id: 'carrier', name: 'CRATE CARRIER', cost: 4, speed: 4, acc: 0, evade: 3, tough: 3, dmg: [[99, 0]], hp: 20, best: 1, shots: 0 } });
 
 // Draft soldiers for the locked teams. Nothing uses these yet. Many are stronger than their Azure and Vermillion counterparts and
 // all of them cost more, so 15 points buys fewer. (The Xyrlox Shock Trooper, above, started here.)
@@ -38,9 +38,8 @@ export const LOCKED_UNITS = {
   flame_thrower: { team: 'magma',  name: 'FLAME THROWER', cost: 8, speed: 5, acc: 4, evade: 5, tough: 5, dmg: [[2, 8], [4, 5], [6, 3], [99, 2]], hp: 14, best: 3, effect: 'firestorm' },
 };
 
-// Barrels: a hit sets the whole stack off. Everyone on a hex next to it takes this much, whichever side they're on, less their
-// Toughness, and any barrels there go up too. Barrels don't dodge, so the chance to hit is the shooter's plain accuracy.
-export const BARREL_BLAST = 6;
+// Barrels: a hit sets the whole stack off, with the same blast as a mine (MINE.dmg below; Danny, January 1, 2027), and any barrels or mines
+// on the next hex go up too. Barrels don't dodge, so the chance to hit is the shooter's plain accuracy.
 
 export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 5 };
 // Mines (Danny, January 1, 2027): thrown up to `range` hexes. Stepping on one does dmg[0]; anyone next to it takes dmg[1] and anyone two hexes away dmg[2],

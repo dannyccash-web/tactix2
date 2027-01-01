@@ -79,9 +79,9 @@ export class SoldierMask extends Pass {
   constructor(scene, cam) { super(); this.scene = scene; this.cam = cam; this.needsSwap = false; this.rt = new THREE.WebGLRenderTarget(2, 2); this.clear = new THREE.Color(); }
   setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
   render(renderer, write, read) {
-    const { scene, cam } = this, bg = scene.background, layers = cam.layers.mask, auto = renderer.shadowMap.autoUpdate, a = renderer.getClearAlpha(); renderer.getClearColor(this.clear);
+    read.resolveDepthBuffer = false; /* the depth picture is only needed up to here, and keeping it costs a PC a lot */ const { scene, cam } = this, bg = scene.background, layers = cam.layers.mask, auto = renderer.shadowMap.autoUpdate, a = renderer.getClearAlpha(); renderer.getClearColor(this.clear);
     MASK.tZ.value = read.depthTexture; MASK.vp.value.set(this.rt.width, this.rt.height); MASK.k.value = 1; scene.background = null; cam.layers.set(SOLDIER_LAYER); renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam);
-    MASK.k.value = 0; scene.background = bg; cam.layers.mask = layers; renderer.shadowMap.autoUpdate = auto; renderer.setClearColor(this.clear, a); }
+    MASK.k.value = 0; MASK.tZ.value = null; /* nothing may read it while it's drawn to */ scene.background = bg; cam.layers.mask = layers; renderer.shadowMap.autoUpdate = auto; renderer.setClearColor(this.clear, a); }
   dispose() { this.rt.dispose(); }
 }

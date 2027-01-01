@@ -1,7 +1,7 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
 import { UNITS, MED_PACK, MINE } from './data.js'; import { BOARD, COLS, ROWS, raised } from './level.js';
-import { alive, ready, fighters, escort, mineAt, mineSpots, harm, lineOfSight, at, idx, reachable, neighbors, steps, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets, volatile, gone } from './rules.js';
+import { alive, ready, fighters, escort, mineAt, mineSpots, harm, lineOfSight, at, idx, reachable, neighbors, steps, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, barrelTargets, volatile, gone } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
 // a stun is worth about what the target would have done with the turn it loses
@@ -9,7 +9,7 @@ const daze = (u, t, q) => (stuns(u, q.d) && !t.stunned && q.dmg < t.hp ? 1.2 + U
 // two hexes from the target with a teammate on a hex in between: they won't fire through their own man
 const screened = (s, u, t, c = u.col, r = u.row) => distance(c, r, t.col, t.row) === 2 && neighbors(c, r).some(([a, b]) => { const x = distance(a, b, t.col, t.row) === 1 && unitAt(s, a, b); return x && x !== u && x.side === u.side && x.hp > 0; });
 // what the barrels a shot sets off would be worth: the enemies they'd catch, less anyone of ours (standing at c, r if that's the shooter)
-const boom = (s, u, t, c, r) => chain(s, u, t).reduce((n, { barrel: b }) => n + alive(s).reduce((m, x) => { const n = x === u ? harm(s, b, x, distance(c, r, b.col, b.row)) : harm(s, b, x); return n ? m + gain(x, n) * (x.side === u.side ? -1.4 : 1) : m; }, 0), 0);
+const boom = (s, u, t, c, r) => chain(s, u, t).reduce((n, { barrel: b }) => n + alive(s).reduce((m, x) => { const n = x === u ? harm(s, b, { col: c, row: r }) : harm(s, b, x); return n ? m + gain(x, n) * (x.side === u.side ? -1.4 : 1) : m; }, 0), 0);
 // A grenade that would also catch its own side is a last resort: worth a little, so it's fired if there's nothing else, but never as much as a
 // clean shot from here or from another hex. Worth nothing if it would kill one of their own without killing the target.
 const LAST_RESORT = .15;
@@ -23,8 +23,8 @@ const fuses = (s, u) => volatile(s, u.side).filter(b => b.hp > 0 && chain(s, u, 
 const bestShot = (s, u, c, r) => Math.max(0, ...ready(s, other(u.side)).map(t => worth(s, u, t, c, r)), ...fuses(s, u).map(b => worth(s, u, b, c, r)));
 // expected damage the other side could deal to u on this tile without moving
 const exposure = (s, u, c, r) => ready(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(ready(s, other(u.side)).length || 1) + powder(s, u, c, r);
-// the danger of standing next to barrels someone on the other side can shoot
-const powder = (s, u, c, r) => s.barrels.reduce((n, b) => (b.hp > 0 && distance(c, r, b.col, b.row) === 1 ? n + Math.max(0, ...ready(s, other(u.side)).map(f => { const q = shot(s, f, b); return q.sight ? q.hit / 100 : 0; })) * Math.min(blastOn(u), u.hp) / 1.5 : n), 0);
+// the danger of standing near barrels someone on the other side can shoot
+const powder = (s, u, c, r) => s.barrels.reduce((n, b) => (b.hp > 0 && distance(c, r, b.col, b.row) <= 2 ? n + Math.max(0, ...ready(s, other(u.side)).map(f => { const q = shot(s, f, b); return q.sight ? q.hit / 100 : 0; })) * Math.min(harm(s, b, { col: c, row: r }), u.hp) / 1.5 : n), 0);
 function field(s, c, r) { // walking distance from a tile, ignoring soldiers
   const d = new Map([[idx(c, r), 0]]), q = [idx(c, r)];
   for (let h = 0; h < q.length; h++) for (const [a, b] of steps(...at(q[h]), s)) { const i = idx(a, b); if (!d.has(i)) { d.set(i, d.get(q[h]) + 1); q.push(i); } }
@@ -79,12 +79,12 @@ export function planMine(s, u) {
     if (v > top) { top = v; pick = [c, r]; } }
   return pick;
 }
-// ---- the crate carrier. He makes for the airship and keeps behind whoever in the squad is furthest along. Under fire he looks for cover that still takes him forward.
+// ---- the crate carrier. He makes for the airship, never away from it, and minds whoever in the squad is furthest along: one space behind them in a fight, up to two ahead while it's quiet. Under fire he looks for cover that still takes him forward.
 export function planEscort(s, u) {
   const goal = BOARD.escort.goal, ways = route(s, goal, u.side), here = ways.get(idx(u.col, u.row)) ?? 99, men = fighters(s), foes = ready(s, other(u.side));
-  const lead = men.length && alive(s, other(u.side)).length ? Math.min(...men.map(m => ways.get(idx(m.col, m.row)) ?? 99)) + 1 : 0; let pick = null, top = -1e9;
+  const lead = men.length && alive(s, other(u.side)).length ? Math.min(...men.map(m => ways.get(idx(m.col, m.row)) ?? 99)) + (foes.length ? 1 : -2) : 0; let pick = null, top = -1e9;
   const all = [[u.col, u.row, 0], ...[...reachable(s, u)].map(([i, { d }]) => [...at(i), d])]; // a mine is a last resort, for when it's the only way through
-  for (const [c, r, d] of all) { const w = ways.get(idx(c, r)) ?? 99; if (d && w < lead && w < here) continue; const bad = mineAt(s, c, r)?.known[u.side]; const v = (here - w) * (foes.length ? .55 : 1) - (foes.length ? exposure(s, u, c, r) * .9 : 0) - d * .01 - (bad ? 3 : 0); if (v > top + 1e-6) { top = v; pick = [c, r]; } }
+  for (const [c, r, d] of all) { const w = ways.get(idx(c, r)) ?? 99; if (d && (w > here || (w < lead && w < here))) continue; const bad = mineAt(s, c, r)?.known[u.side]; const v = (here - w) * (foes.length ? .55 : 1) - (foes.length ? exposure(s, u, c, r) * .9 : 0) - d * .01 - (bad ? 3 : 0); if (v > top + 1e-6) { top = v; pick = [c, r]; } }
   return pick && !same(u, ...pick) ? pick : null;
 }
 // walking distance from the goal, counting a known mine as a long way round

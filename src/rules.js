@@ -1,5 +1,5 @@
 // Pure rules engine. No graphics, no timers: everything here can run in a test.
-import { UNITS, MED_PACK, MINE, BARREL_BLAST, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
+import { UNITS, MED_PACK, MINE, EVASIVENESS, TOUGHNESS, accuracyLoss, MIN_HIT, startsWest } from './data.js';
 import { COLS, ROWS, BLOCKED, BARRELS, SPAWNS, BOARD, setBoard, linked } from './level.js'; import { look, lineOfSight, gone } from './sight.js';
 export { lineOfSight, gone };
 
@@ -92,25 +92,26 @@ export function spring(s, first) { s.dormant = false; s.quiet = 0; if (first) s.
 export function stars(s) { if (s.winner !== 'player') return 0; const squad = s.units.filter(u => u.side === 'player' && u.type !== 'carrier'), all = squad.length, left = squad.filter(u => u.hp > 0).length; return left === all ? 3 : left * 2 >= all ? 2 : 1; }
 
 // Map of tile index -> { d, prev } for every tile the unit can reach.
+// The crate carrier can squeeze past his own squad, so they can't box him in, but he can't stop where one of them stands. all: with the spaces he only passes through.
 export function reachable(s, u, max = stepsLeft(s, u)) {
-  const start = idx(u.col, u.row), out = new Map([[start, { d: 0, prev: -1 }]]), q = [start];
+  const start = idx(u.col, u.row), out = new Map([[start, { d: 0, prev: -1 }]]), q = [start], past = [];
   for (let h = 0; h < q.length; h++) {
     const cur = q[h], { d } = out.get(cur);
     if (d >= max) continue;
     for (const [c, r] of steps(...at(cur), s)) {
       const i = idx(c, r);
-      if (out.has(i) || unitAt(s, c, r)) continue;
+      if (out.has(i)) continue; const o = unitAt(s, c, r); if (o) { if (u.type !== 'carrier' || o.side !== u.side) continue; past.push(i); }
       out.set(i, { d: d + 1, prev: cur }); if (!mineAt(s, c, r)?.known[u.side]) q.push(i); // a mine they know about can be stepped on, but no path runs over it
     }
   }
-  out.delete(start);
+  out.delete(start); out.all = past.length ? new Map(out) : out; for (const i of past) out.delete(i);
   return out;
 }
 export function pathTo(s, u, c, r) {
   const m = reachable(s, u); let i = idx(c, r);
   if (!m.has(i)) return null;
   const p = [];
-  while (m.has(i)) { p.unshift(at(i)); i = m.get(i).prev; }
+  while (m.all.has(i)) { p.unshift(at(i)); i = m.all.get(i).prev; }
   return p;
 }
 export function move(s, u, c, r) {
@@ -134,7 +135,7 @@ function settle(s, by) {
 // The street is clear and the crate isn't aboard yet: the carrier can make a run for it.
 export const clear = s => !s.over && !!escort(s) && !escort(s).aboard && !alive(s, 'enemy').length;
 // He runs all the way, past any mines. Returns his path.
-export function dash(s) { const u = escort(s), g = BOARD.escort.goal; for (const m of s.mines) m.known.player = true; let m = reachable(s, u, 999); if (!m.has(idx(...g))) { s.mines = []; m = reachable(s, u, 999); } const p = []; for (let i = idx(...g); m.has(i); i = m.get(i).prev) p.unshift(at(i)); [u.col, u.row] = g; board(s, u); return p; }
+export function dash(s) { const u = escort(s), g = BOARD.escort.goal; for (const m of s.mines) m.known.player = true; let m = reachable(s, u, 999); if (!m.has(idx(...g))) { s.mines = []; m = reachable(s, u, 999); } const p = []; for (let i = idx(...g); m.all.has(i); i = m.all.get(i).prev) p.unshift(at(i)); [u.col, u.row] = g; board(s, u); return p; }
 
 // ---- mines. known: which sides have seen it lie there. Your own are always known; the other side's once one of yours has had it in view.
 export const mineAt = (s, c, r) => s.mines.find(m => m.col === c && m.row === r);
@@ -161,9 +162,9 @@ export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 export const stuns = (u, d) => { const k = UNITS[u.type].stun; return k === true || d <= (k || 0); };
 // Everyone next to the target, who a grenade also catches: enemies, teammates and the shooter (standing at c, r). Not through a wall.
 export const splashed = (s, u, t, c = u.col, r = u.row) => (UNITS[u.type].splash && !t.barrel ? alive(s).filter(x => { if (x === t) return false; const [a, b] = x === u ? [c, r] : [x.col, x.row]; return distance(a, b, t.col, t.row) === 1 && (lineOfSight(t.col, t.row, a, b, s) || lineOfSight(a, b, t.col, t.row, s)); }) : []);
-// ---- things that blow up: barrel stacks and mines. What each does to someone, by how far away they are. A mine's blast doesn't go through walls.
-export const blastOn = x => toughen(BARREL_BLAST, x.tough);
-export const harm = (s, k, x, d = distance(x.col, x.row, k.col, k.row)) => (!k.mine ? (d === 1 ? blastOn(x) : 0) : d > 2 || (d && !lineOfSight(k.col, k.row, x.col, x.row, s)) ? 0 : MINE.dmg[d]);
+// ---- things that blow up: barrel stacks and mines. What each does to someone, by how far away they are: both the same, whoever they are and however tough. A blast doesn't go through walls.
+const bare = (s, k) => (k.mine ? s : { barrels: s.barrels.map(b => (b === k ? { ...b, hp: 0 } : b)) }); // a stack doesn't shield anyone from itself
+export const harm = (s, k, x, d = distance(x.col, x.row, k.col, k.row)) => (d > 2 || (d && !lineOfSight(k.col, k.row, x.col, x.row, bare(s, k))) ? 0 : MINE.dmg[d]);
 // What goes off once these do, in order, and who each blast catches, of either side. One sets off the next if it's on a hex beside it.
 function spread(s, seeds) { const out = [...seeds], seen = new Set(out); for (let i = 0; i < out.length; i++) for (const b of [...s.barrels, ...s.mines]) if (b.hp > 0 && !seen.has(b) && distance(b.col, b.row, out[i].col, out[i].row) === 1) { seen.add(b); out.push(b); } return out.map(k => ({ barrel: k, hurt: alive(s).filter(x => harm(s, k, x) > 0) })); }
 // Set them off. Returns each blast with the damage it did.

@@ -68,8 +68,8 @@ button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradie
 /* radio messages, and the opening shot of a campaign level */
 .radio{position:absolute;left:50%;top:112px;transform:translate(-50%,-14px);display:flex;align-items:center;gap:22px;width:max-content;max-width:940px;padding:12px 30px 13px 24px;background:rgba(7,12,15,.86);border:1.5px solid rgba(var(--c1),.45);border-left:5px solid var(--cy);opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s}.radio.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.radio b{display:block;font-size:19px;line-height:1.1;letter-spacing:2.5px;color:var(--cy)}.radio p{font-size:27px;line-height:1.2;font-weight:600;letter-spacing:.4px;color:#f0ece2}
 .wave{display:flex;align-items:center;gap:4px;height:40px}.wave i{width:4px;height:100%;background:var(--cy);transform:scaleY(.2);animation:wv .7s infinite ease-in-out alternate}.wave i:nth-child(2n){animation-duration:.46s}.wave i:nth-child(3n){animation-duration:.58s;animation-delay:-.2s}.wave i:nth-child(5){animation-delay:-.4s}@keyframes wv{0%{transform:scaleY(.14)}50%{transform:scaleY(.5)}100%{transform:scaleY(1)}}
-.bar{position:absolute;left:0;right:0;height:0;background:#030506;transition:height .5s}.bar.t{top:0}.bar.b{bottom:0}.skip{position:absolute;right:38px;bottom:34px;opacity:0;font-weight:600;font-size:19px;letter-spacing:2.5px;color:#aeb6b6}
-.hud.cine>*:not(.bar):not(.mbtn):not(.skip):not(.radio):not(.feed){opacity:0!important}.cine .bar{height:104px;transition:none}.cine .skip{opacity:1}.cine .radio{top:auto;bottom:128px}
+.bar{position:absolute;left:0;right:0;height:0;background:#030506;transition:height .5s}.bar.t{top:0}.bar.b{bottom:0}
+.hud.cine>*:not(.bar):not(.mbtn):not(.radio):not(.feed){opacity:0!important}.cine .bar{height:104px;transition:none}.cine .cine .radio{top:auto;bottom:128px}
 .ban{pointer-events:none}.radio{z-index:3}
 /* star ratings, the level screen and the mission report */
 .stars{display:inline-flex;gap:8px;color:rgba(210,214,210,.24)}.stars .on{color:#f3b83f;filter:drop-shadow(0 0 7px rgba(243,184,63,.45))}.mcard .stars{position:absolute;right:30px;top:497px}

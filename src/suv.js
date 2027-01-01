@@ -61,14 +61,15 @@ function puffTexture() {
   for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, d = Math.random() ** .7 * 66, r = 12 + Math.random() * 30, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 70 + Math.random() * 185 | 0, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${l},${l},${l},.42)`); q.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }
   puff = new THREE.CanvasTexture(c); return puff;
 }
-export function engineSmoke(at, U, fog, count = 44) {
+// big: how wide and thick it is. born: when it started, so a new column rises from the ground instead of being there all at once
+export function engineSmoke(at, U, fog, count = 44, born = -99, big = 1) {
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), seed = new Float32Array(count * 4); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = count;
   for (let i = 0; i < count; i++) seed.set([i / count, Math.random(), Math.random(), Math.random()], i * 4); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.uTime, tac: U.uTac, map: { value: puffTexture() }, fogC: { value: fog.color } },
-    vertexShader: `attribute vec4 seed;uniform float t;varying vec2 vU;varying float vA,vK,vD;
-void main(){float k=fract(t/6.5+seed.x);vK=k;vec3 p=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;float j=.32*(1.-k*.3);p+=vec3((seed.y-.5)*j*1.6,k*3.5+k*k*.5,(seed.z-.5)*j*2.2);p.x+=pow(k,1.6)*1.25+sin(t*.5+seed.w*6.+k*3.)*.16*k;p.z+=cos(t*.37+seed.y*6.+k*2.5)*.22*k+k*k*.3;
-float s=mix(.34,2.05,pow(k,.8))*(.75+seed.w*.5),a=seed.z*6.28+(seed.y-.5)*t*.5;vec2 c=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xy*s;vec4 v=viewMatrix*vec4(p,1.);v.xy+=c;vD=-v.z;vA=smoothstep(0.,.10,k)*pow(1.-k,1.35)*smoothstep(.5,2.2,vD);vU=uv;gl_Position=projectionMatrix*v;}`,
-    fragmentShader: `uniform sampler2D map;uniform vec3 fogC;uniform float tac;varying vec2 vU;varying float vA,vK,vD;
-void main(){vec4 s=texture2D(map,vU);float e=smoothstep(.5,.28,length(vU-.5));vec3 c=mix(vec3(.045,.043,.042),vec3(.215,.223,.236),smoothstep(0.,.6,vK))*(.10+s.r*s.r*1.75);c=mix(c,fogC*.8,1.-exp(-pow(vD*.0125,2.)));gl_FragColor=vec4(c,s.a*e*vA*mix(.92,.55,tac));}` }));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { born: { value: born }, big: { value: big }, t: U.uTime, tac: U.uTac, map: { value: puffTexture() }, fogC: { value: fog.color } },
+    vertexShader: `attribute vec4 seed;uniform float t,born,big;varying vec2 vU;varying float vA,vK,vD;
+void main(){float k=fract(t/6.5+seed.x);vK=k;vec3 p=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;float j=.32*(1.-k*.3)*big;p+=vec3((seed.y-.5)*j*1.6,k*3.5+k*k*.5,(seed.z-.5)*j*2.2);p.x+=pow(k,1.6)*1.25+sin(t*.5+seed.w*6.+k*3.)*.16*k;p.z+=cos(t*.37+seed.y*6.+k*2.5)*.22*k+k*k*.3;
+float s=mix(.34,2.05,pow(k,.8))*(.75+seed.w*.5)*big,a=seed.z*6.28+(seed.y-.5)*t*.5;vec2 c=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xy*s;vec4 v=viewMatrix*vec4(p,1.);v.xy+=c;vD=-v.z;vA=smoothstep(0.,.10,k)*pow(1.-k,1.35)*smoothstep(.5,2.2,vD)*step(k*6.5,t-born);vU=uv;gl_Position=projectionMatrix*v;}`,
+    fragmentShader: `uniform sampler2D map;uniform vec3 fogC;uniform float tac,big;varying vec2 vU;varying float vA,vK,vD;
+void main(){vec4 s=texture2D(map,vU);float e=smoothstep(.5,.28,length(vU-.5));vec3 c=mix(vec3(.045,.043,.042),vec3(.215,.223,.236),smoothstep(0.,.6,vK))*(.10+s.r*s.r*1.75);c=mix(c,fogC*.8,1.-exp(-pow(vD*.0125,2.)));gl_FragColor=vec4(c,min(1.,s.a*e*vA*mix(.92,.55,tac)*big));}` }));
   m.position.copy(at); m.frustumCulled = false; m.renderOrder = 5; return m;
 }
