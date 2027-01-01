@@ -92,3 +92,8 @@ button.tcard:after{content:"";position:absolute;inset:0;background:linear-gradie
 .tcard.shut .pt{filter:brightness(.42) saturate(.45)}
 .newt .pic{position:relative;height:430px;overflow:hidden;background-size:cover;background-position:center 30%;border:1.5px solid rgba(200,214,220,.3)}.newt .pic img{position:absolute;left:50%;bottom:-215px;width:700px;margin-left:-350px;filter:brightness(1.12) drop-shadow(0 4px 12px rgba(0,0,0,.7))}.newt .tn{display:flex;align-items:center;gap:22px;margin:24px 0 10px}.newt .tn img{height:66px}.newt .tn b{font-size:64px;color:var(--c)}.newt .tn i{height:58px}.newt p{font-size:26px}.unl .sheet h2{color:var(--cy)}
 @media (prefers-reduced-motion:reduce){.tipc,.lit{animation:none}}
+
+/* campaign level 2: how far the crate has to go, mines, and the news that they've been unlocked */
+.goal{position:absolute;left:50%;top:104px;transform:translateX(-50%);padding:5px 20px 6px;font-weight:600;font-size:22px;letter-spacing:1.6px;white-space:nowrap;color:#dfe2dd;background:rgba(7,12,15,.7);border-left:3px solid var(--cy);opacity:0;transition:opacity .3s;pointer-events:none}.goal.on{opacity:1}.goal b{color:var(--cy);font-size:25px}.hud .goal~.radio{top:156px}.hud.cine .goal~.radio{top:auto}
+.pow.inuse svg polygon{stroke:var(--cy);stroke-width:3px}.pow.inuse b{color:var(--cy)}
+.newt.gear .pic img{width:440px;margin-left:-220px;bottom:44px}.newt.gear .tn b{color:var(--cy)}

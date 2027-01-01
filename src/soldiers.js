@@ -7,13 +7,15 @@ export const MASK = { k: { value: 0 }, tZ: { value: null }, vp: { value: new THR
 // Row 3 is made from those by tools/art/prepare_soldiers.py: run toward the viewer (2), stand facing away.
 const CW = 768, CH = 576, FEET = 557, PX = 1.86 / 539;
 // where each gun barrel ends, in cell pixels: aiming at the viewer, to the right, to the left
-const MUZZLE = { azure: { infantry: [[383, 110], [650, 288], [148, 298]], sniper: [[378, 145], [630, 314], [119, 313]], elite: [[439, 111], [596, 236], [155, 222]] }, verm: { infantry: [[385, 112], [652, 289], [144, 296]], sniper: [[380, 132], [679, 318], [85, 319]], grenadier: [[383, 113], [580, 306], [161, 292]] },
+const MUZZLE = { azure: { infantry: [[383, 110], [650, 288], [148, 298]], sniper: [[378, 145], [630, 314], [119, 313]], elite: [[439, 111], [596, 236], [155, 222]], carrier: [[384, 200], [384, 200], [384, 200]] }, verm: { infantry: [[385, 112], [652, 289], [144, 296]], sniper: [[380, 132], [679, 318], [85, 319]], grenadier: [[383, 113], [580, 306], [161, 292]] },
   xyr: { infantry: [[387, 131], [643, 270], [76, 270]], sniper: [[378, 121], [650, 280], [139, 308]], shock_trooper: [[287, 126], [605, 215], [185, 197]] } }; // the Shock Trooper's are his palms
 const PALM2 = { xyr_shock_trooper: [485, 126] }; // his other palm, facing the viewer
+// throwing a mine: a sheet per team, one row for each kind of soldier, seen from the front, the right, the left and behind; and where the mine is in each
+const THROW = { azure: ['infantry', 'sniper', 'elite'], verm: ['infantry', 'sniper', 'grenadier'] }, HELD = {azure_infantry: [[311, 214], [464, 213], [303, 214], [511, 209]], azure_sniper: [[321, 214], [460, 212], [305, 212], [508, 211]], azure_elite: [[307, 211], [457, 210], [306, 210], [501, 210]], verm_infantry: [[291, 223], [467, 219], [291, 220], [515, 217]], verm_sniper: [[308, 227], [466, 225], [299, 226], [517, 226]], verm_grenadier: [[286, 222], [449, 219], [300, 222], [516, 222]]};
 // per team: sprite lighting, rim and glow colour, and which painted colour counts as a lit eye or wire (0 cyan, 1 red, 2 purple)
 const LOOK = { azure: [[.84, .90, .98], '#2fd6e0', 0], verm: [[.80, .80, .84], '#ff4a2e', 1], xyr: [[.83, .81, .88], '#b46cff', 2] };
 const tex = {}; const get = n => (tex[n] ||= texture(n, { repeat: false }));
-export const preloadSoldiers = () => Promise.all(Object.entries(MUZZLE).flatMap(([t, l]) => Object.keys(l).map(u => get(`spr_${t}_${u}`).ready)));
+export const preloadSoldiers = () => Promise.all(Object.keys(THROW).map(t => get(`spr_${t}_throw`).ready).concat(Object.entries(MUZZLE).flatMap(([t, l]) => Object.keys(l).map(u => get(`spr_${t}_${u}`).ready))));
 const VERT = 'varying vec2 vU;varying vec3 vW;varying float vD;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 m=viewMatrix*w;vD=-m.z;gl_Position=projectionMatrix*m;}';
 const FRAG = `varying vec2 vU;varying vec3 vW;varying float vD;uniform sampler2D map;uniform vec4 cell;uniform vec3 light,fogC,rimC,glowC;uniform float flash,dis,fogD,rim,px,eyeK,zap,fade,maskK,base;uniform sampler2D tZ;uniform vec2 vp;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -32,7 +34,7 @@ export const idlePose = a => { const b = Math.abs(a); return b <= 1.2 ? 0 : b >=
 export class Soldier {
   constructor(scene, unit, pos, fog) {
     this.unit = unit; this.pos = pos.clone(); this.facing = unit.side === 'player' ? -Math.PI / 2 : Math.PI / 2; this.aiming = false; this.hurt = 0; this.fall = 0; this.dis = 0; this.fade = 1; this.gone = false; this.k = Math.random() * 9;
-    const t = ART[unit.team], [lt, rc, ek] = LOOK[t]; this.map = get(`spr_${t}_${unit.type}`); this.tips = MUZZLE[t][unit.type]; this.palm2 = PALM2[`${t}_${unit.type}`]; this.running = false; this.foot = 0; this.lift = 0;
+    const t = ART[unit.team], [lt, rc, ek] = LOOK[t]; this.map = get(`spr_${t}_${unit.type}`); this.row = THROW[t]?.indexOf(unit.type) ?? -1; if (this.row >= 0) this.tmap = get(`spr_${t}_throw`); this.held = HELD[`${t}_${unit.type}`]; this.tips = MUZZLE[t][unit.type]; this.palm2 = PALM2[`${t}_${unit.type}`]; this.running = false; this.foot = 0; this.lift = 0;
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: this.map }, cell: { value: new THREE.Vector4(0, 2 / 3, 1 / 4, 1 / 3) }, light: { value: new THREE.Color(...lt) }, fogC: { value: fog.color }, fogD: { value: fog.density }, rimC: { value: new THREE.Color(rc) }, glowC: { value: new THREE.Color(rc) }, eyeK: { value: ek }, zap: { value: 0 }, fade: { value: 1 }, base: { value: 0 }, maskK: MASK.k, tZ: MASK.tZ, vp: MASK.vp, flash: { value: 0 }, dis: { value: 0 }, rim: { value: 0 }, px: { value: 1 / (CW * 4) } } });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.mesh.layers.enable(SOLDIER_LAYER); this.mesh.castShadow = true; this.mesh.userData.soldier = this;
     const dm = this.dm = this.map.clone(); dm.repeat.set(1 / 4, 1 / 3); dm.offset.set(0, 2 / 3); this.map.ready.then(() => { dm.image = this.map.image; dm.needsUpdate = true; });
@@ -45,6 +47,8 @@ export class Soldier {
   get eye() { return new THREE.Vector3(this.pos.x, this.pos.y + 1.68, this.pos.z); }
   // world position of the barrel tip in the pose now on screen
   muzzle(dir, second) { const i = { 1: 0, 3: 1, 5: 2 }[this.frame]; if (i == null) return this.chest.addScaledVector(dir, .7); const [x, y] = second && !i && this.palm2 ? this.palm2 : this.tips[i]; this.root.updateWorldMatrix(true, true); return this.mesh.localToWorld(new THREE.Vector3(x / CW - .5, .5 - y / CH, 0)).addScaledVector(dir, i ? .04 : .1); }
+  // where the mine is in the hand of someone about to throw it
+  hand() { if (!this.held) return this.chest; const [x, y] = this.held[this.toss ?? 0]; this.root.updateWorldMatrix(true, true); return this.mesh.localToWorld(new THREE.Vector3(x / CW - .5, .5 - y / CH, .05)); }
   // both hands of a soldier who fights with them, facing the viewer; otherwise just the one muzzle
   hands(dir) { return this.palm2 && this.frame === 1 ? [this.muzzle(dir), this.muzzle(dir, true)] : [this.muzzle(dir)]; }
   update(dt, t, cam) {
@@ -54,6 +58,7 @@ export class Soldier {
     const abs = Math.abs(a), right = a > 0, run = this.running, f = this.foot % 2, U = this.mat.uniforms, [s0, s1] = run ? [.65, 2.45] : this.aiming ? [.8, 2.45] : [1.2, 2.2];
     const n = this.frame = !run && !this.aiming ? idlePose(a) : abs <= s0 ? (run ? 8 + f : this.aiming ? 1 : 0) : abs >= s1 ? (run ? 6 + f : 10) : (right ? 2 : 4) + (run ? f : 1);
     U.cell.value.set((n % 4) / 4, 1 - ((n >> 2) + 1) / 3, 1 / 4, 1 / 3); this.dm.offset.set(U.cell.value.x, U.cell.value.y);
+    if (this.throwing && this.tmap) { this.toss = abs <= .8 ? 0 : abs >= 2.35 ? 3 : right ? 1 : 2; U.map.value = this.tmap; U.cell.value.set(this.toss / 4, 1 - (this.row + 1) / 3, 1 / 4, 1 / 3); } else if (U.map.value !== this.map) U.map.value = this.map;
     const w = CW * PX, h = CH * PX, lift = -(CH - FEET) * PX, b = run ? this.lift * .06 : 0, breath = 1 + Math.sin(t * 1.7 + this.k) * .0045;
     const z = 1 + (this.tilt || 0) * .45; this.mesh.scale.set(w * z, h * breath * z, 1); this.mesh.position.set(0, (h * breath / 2 + lift) * z, 0);
     this.root.position.set(this.pos.x, this.pos.y + b, this.pos.z); U.base.value = this.pos.y; this.root.rotation.set(0, toCam + Math.PI, 0, 'YXZ');

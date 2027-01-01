@@ -21,6 +21,10 @@ export const UNITS = {
   shock_trooper: { id: 'shock_trooper', name: 'SHOCK TROOPER', cost: 7, speed: 5, acc: 1, evade: 5, tough: 2, dmg: [[1, 6], [2, 4], [3, 3], [99, 2]], hp: 10, best: 1, shots: 1, stun: true },
 };
 
+// The crate carrier you escort on Campaign level 2. He has no weapon and moves by himself (planEscort in ai.js). Kept out of the list, since
+// nobody can pick him and his numbers shouldn't count when soldiers are compared. cost: only how much the enemy wants him down.
+Object.defineProperty(UNITS, 'carrier', { value: { id: 'carrier', name: 'CRATE CARRIER', cost: 4, speed: 4, acc: 0, evade: 3, tough: 3, dmg: [[99, 0]], hp: 15, best: 1, shots: 0 } });
+
 // Draft soldiers for the locked teams. Nothing uses these yet. Many are stronger than their Azure and Vermillion counterparts and
 // all of them cost more, so 15 points buys fewer. (The Xyrlox Shock Trooper, above, started here.)
 // effect: poison = 1 damage at the start of each turn until a med pack. fire and acid = 3 damage at
@@ -39,6 +43,9 @@ export const LOCKED_UNITS = {
 export const BARREL_BLAST = 6;
 
 export const MED_PACK = { id: 'med', name: 'MED PACK', cost: 1, heal: 5 };
+// Mines (Danny, January 1, 2027): thrown up to `range` hexes. Stepping on one does dmg[0]; anyone next to it takes dmg[1] and anyone two hexes away dmg[2],
+// whichever side they're on. Walls stop it, Toughness doesn't. unlock: the Campaign level that gives them to the player. art: teams whose hands are drawn holding one.
+export const MINE = { id: 'mine', name: 'MINE', cost: 1, range: 3, dmg: [3, 2, 1], unlock: 'level2', art: ['azure', 'vermillion'] };
 
 // playable: finished, and used by the computer. unlock: the Campaign level that makes it yours to play ('later': none does yet).
 export const TEAMS = {

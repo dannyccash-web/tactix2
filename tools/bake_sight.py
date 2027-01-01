@@ -51,7 +51,7 @@ for board, HX, HZ, TALL, LAYERS in (('sector', 18, 13.5, 2.112, 64), ('refinery'
             out.append({**dict(x=round(x * CELL - HX, 4), z=round(z * CELL - HZ, 4), w=int(w), h=int(h), d=b64(r)), **({'b': int(b)} if b >= 0 else {})}); print('  obstacle', b if b >= 0 else '', [round(float(v), 2) for v in (x * CELL - HX, z * CELL - HZ, w * CELL, h * CELL)])
     SHAPES[board] = b64(prof.astype(np.uint8)); OBSTACLES[board] = out
 M = {}
-for t, l in (('azure', ('infantry', 'sniper', 'elite')), ('verm', ('infantry', 'sniper', 'grenadier')), ('xyr', ('infantry', 'sniper', 'shock_trooper'))):
+for t, l in (('azure', ('infantry', 'sniper', 'elite', 'carrier')), ('verm', ('infantry', 'sniper', 'grenadier')), ('xyr', ('infantry', 'sniper', 'shock_trooper'))):
     for u in l:
         s = cv2.imread(f'{R}/assets/spr_{t}_{u}.webp', -1)[..., 3] > 107
         M[f'{t}_{u}'] = {f: b64(np.packbits(s[f // 4 * 576:f // 4 * 576 + 576, f % 4 * 768:f % 4 * 768 + 768].reshape(48, 12, 64, 12).mean((1, 3)) > .5)) for f in (0, 3, 5, 10)}

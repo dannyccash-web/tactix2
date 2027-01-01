@@ -11,12 +11,14 @@ Open `Tactix_offline.html` (or `index.html`, which sends you to it) in Chrome, E
 | Unit stats, costs, budget, enemy squads | `src/data.js` |
 | Maps: size, layout, barrels, raised walkways and starting positions | `src/level.js` |
 | Campaign levels: order, who waits where, which message opens it | `CAMPAIGN` and `level1` in `src/level.js` |
+| Campaign level 2: the street, its buildings and props, hiding places, the carrier's start and the airship, how close wakes Vermillion | `src/level2.js` |
+| Mines: cost, range and damage | `MINE` in `src/data.js` |
 | Radio messages: words, voice, radio effect | `tools/voice/make_voice.py` (writes `assets/vo_*.mp3` and `src/voicelines.js`) |
 | Barrel damage | `BARREL_BLAST` in `src/data.js` |
 | Combat and movement rules | `src/rules.js` |
 | Who can see and shoot whom | `src/sight.js` (shapes come from `src/sightdata.js`) |
 | Enemy decisions | `src/ai.js` |
-| The 3D levels | `src/world.js` (Sector A-3), `src/refinery.js`, `src/factory.js`, `src/city.js` (Campaign level 1; its outlines are in `src/cityshapes.js`), shared tools in `src/kit.js` and `src/barrels.js` |
+| The 3D levels | `src/world.js` (Sector A-3), `src/refinery.js`, `src/factory.js`, `src/city.js` (Campaign level 1; its outlines are in `src/cityshapes.js`), `src/street.js` and `src/airship.js` (Campaign level 2; outlines in `src/streetshapes.js`), `src/cityparts.js` (walls, rubble and cars both levels use), shared tools in `src/kit.js` and `src/barrels.js` |
 | Soldiers, effects, first-person rifle | `src/soldiers.js`, `src/fx.js` |
 | Distance blur (off; `DISTANCE_BLUR` in `src/data.js`) | `src/dof.js` |
 | Match flow, camera, controls | `src/battle.js` |
@@ -30,7 +32,7 @@ Then rebuild `index.html` (needs Node 20 or later):
     npm run build
     npm test
 
-`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`, Refinery: `prepare_refinery.py`, Factory: `prepare_factory.py`, Campaign level 1: `prepare_city.py`); their paths point at the working folder used at the time, so adjust them before re-running.
+`assets/` holds the game-ready art and sound. `tools/art/` holds the Python scripts that made it from the original art (Xyrlox: `prepare_xyrlox.py`, Campaign level 2 and mines: `prepare_street.py`, Refinery: `prepare_refinery.py`, Factory: `prepare_factory.py`, Campaign level 1: `prepare_city.py`); their paths point at the working folder used at the time, so adjust them before re-running.
 
 The overhead tactical view is switched off for now. Set `TACTICAL` to `true` at the end of `src/data.js` to bring it back.
 

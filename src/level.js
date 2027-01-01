@@ -1,3 +1,4 @@
+import { level2, streetSolids } from './level2.js';
 // The boards. Flat-top hexes, odd columns sit half a hex lower.
 // Each layout is point-symmetric, so neither side has a terrain advantage. Only the first half is listed; the rest is mirrored.
 export const BOARDS = {
@@ -47,7 +48,7 @@ export const BOARDS = {
 export const BOARD_ORDER = ['sector', 'refinery', 'factory'];
 export const HEX = 1.5, STEP_X = HEX * 1.5, STEP_Z = HEX * Math.sqrt(3);
 // The Campaign's levels in order; each one completed unlocks the next. SLOTS: how many the level screen shows, made or not.
-export const CAMPAIGN = ['level1'], SLOTS = 3;
+export const CAMPAIGN = ['level1', 'level2'], SLOTS = 3;
 // ---- the Campaign's first level: a T of bombed-out streets. Not symmetrical.
 // foes: who is waiting and where. They hold still until one of them can see, and so shoot, one of the player's soldiers (see dormant in rules.js).
 // The long arm runs west from the crossing (20 hexes), the short arm east (10) and the start street south (9). Each corner building has a way through
@@ -70,6 +71,7 @@ export const CAMPAIGN = ['level1'], SLOTS = 3;
     { type: 'barrier', hexes: [[14, 1]], turn: 1.3 }, { type: 'barrier', hexes: [[22, 8]], turn: .2 }, { type: 'barrier', hexes: [[30, 3]], turn: 1.75 }, { type: 'bags', hexes: [[3, 2]], turn: 1.5 }, { type: 'bags', hexes: [[10, 3]], turn: 1.35 }, { type: 'bags', hexes: [[26, 3]], turn: 1.8 },
     { type: 'package', hexes: [[1, 1]] } ],
     starts: [[22, 12], [23, 12], [21, 12], [24, 12], [22, 13], [23, 13], [20, 12], [25, 12]] }; }
+BOARDS.level2 = level2(STEP_X, STEP_Z); // the second one has a file of its own
 for (const b of Object.values(BOARDS)) {
   const mirror = ([c, r]) => [b.cols - 1 - c, b.rows - 1 - r];
   b.props = [...(b.centre || []), ...b.half, ...b.half.map(p => ({ ...p, mirrored: true, hexes: p.hexes.map(mirror) }))];
@@ -93,22 +95,26 @@ export const center = (c, r) => [c * STEP_X - OX, (r + (c & 1) / 2) * STEP_Z - O
 export const WALK_HALF = 1.1;
 export const walkways = () => BOARD.walks.map(w => ({ ...w, x: center(w.col, 0)[0], z0: center(w.col, w.from)[1] - STEP_Z / 2, z1: center(w.col, w.to)[1] + STEP_Z / 2, run: w.ramp * STEP_Z, high: BOARD.high }));
 // height of the floor at a point
-export function floorAt(x, z) { if (BOARD.climb) { const L = BOARD.T.ledge, q = L.ramp; return x < L.x0 || x > L.x1 + .1 || z < L.z0 - .1 ? 0 : x >= q.x0 && z >= q.z1 ? Math.max(0, Math.min(1, (q.z0 - z) / (q.z0 - q.z1))) * L.high : z <= L.z2 ? L.high : 0; } if (!BOARD.walks.length) return 0; for (const w of walkways()) if (Math.abs(x - w.x) <= WALK_HALF && z > w.z0 && z < w.z1) return Math.min(1, (z - w.z0) / w.run, (w.z1 - z) / w.run) * w.high; return 0; }
+export function floorAt(x, z) { if (BOARD.lofts) { for (const l of BOARD.lofts) { const q = z * l.dir; if (x < l.xr || x > l.x1 || q < l.zb || q > l.zf) continue; if (x < l.xt && q < l.zr) return (x - l.xr) / (l.xt - l.xr) * BOARD.T.high; return x >= l.xt || q > l.zu ? BOARD.T.high : 0; } return 0; } if (BOARD.climb) { const L = BOARD.T.ledge, q = L.ramp; return x < L.x0 || x > L.x1 + .1 || z < L.z0 - .1 ? 0 : x >= q.x0 && z >= q.z1 ? Math.max(0, Math.min(1, (q.z0 - z) / (q.z0 - q.z1))) * L.high : z <= L.z2 ? L.high : 0; } if (!BOARD.walks.length) return 0; for (const w of walkways()) if (Math.abs(x - w.x) <= WALK_HALF && z > w.z0 && z < w.z1) return Math.min(1, (z - w.z0) / w.run, (w.z1 - z) / w.run) * w.high; return 0; }
 // 0: the ground, 1: a ramp, 2: a walkway
 const rung = (c, r) => BOARD.climb.findIndex(p => p[0] === c && p[1] === r);
-export const raised = (c, r) => { if (BOARD.climb) { const i = rung(c, r); return i < 1 ? 0 : i < 3 ? 1 : 2; } const w = BOARD.walks.find(w => w.col === c && r >= w.from && r <= w.to); return !w ? 0 : r < w.from + w.ramp || r > w.to - w.ramp ? 1 : 2; };
+export const raised = (c, r) => { if (BOARD.lofts) return BOARD.level(c, r); if (BOARD.climb) { const i = rung(c, r); return i < 1 ? 0 : i < 3 ? 1 : 2; } const w = BOARD.walks.find(w => w.col === c && r >= w.from && r <= w.to); return !w ? 0 : r < w.from + w.ramp || r > w.to - w.ramp ? 1 : 2; };
 export const lift = (c, r) => (raised(c, r) ? floorAt(...center(c, r)) : 0);
 // Can you walk between two hexes next to each other? Railings close the sides of ramps and walkways.
-export const linked = (c1, r1, c2, r2) => BOARD.climb ? !(raised(c1, r1) || raised(c2, r2)) || (rung(c1, r1) >= 0 && rung(c2, r2) >= 0 && Math.abs(rung(c1, r1) - rung(c2, r2)) === 1) : c1 === c2 || !(raised(c1, r1) || raised(c2, r2));
+export const linked = (c1, r1, c2, r2) => BOARD.joined ? BOARD.joined(c1, r1, c2, r2) : BOARD.climb ? !(raised(c1, r1) || raised(c2, r2)) || (rung(c1, r1) >= 0 && rung(c2, r2) >= 0 && Math.abs(rung(c1, r1) - rung(c2, r2)) === 1) : c1 === c2 || !(raised(c1, r1) || raised(c2, r2));
 
 // The wrecks and cover in blocks, as [x0, x1, z0, z1, bottom, top] in metres from the middle, the car's nose at +x. Windows and gaps are left open, so they can be shot through; the SUV's cabin is dark and solid.
 const both = l => l.flatMap(([a, b, c, d, ...y]) => [[a, b, c, d, ...y], [a, b, -d, -c, ...y]]), BULK = {
   sedan: { w: 4.5, d: 1.8, parts: [[-2.2, 2.2, -.86, .86, .18, .84], [.75, 2, -.75, .75, .84, .98], [-2.2, -1.5, -.75, .75, .84, .92], [-1.25, .3, -.62, .62, 1.34, 1.46], ...both([[.55, .75, .66, .78, .84, 1.12], [.35, .55, .6, .74, 1.1, 1.36], [-.38, -.28, .66, .78, .84, 1.36], [-1.45, -1.25, .6, .76, .84, 1.36], [1.18, 1.7, .6, .86, 0, .2], [-1.56, -1.04, .6, .86, 0, .2], [-.24, -.1, .2, .64, .84, 1.08], [-1.09, -.95, .2, .64, .84, 1.08]])] },
   frame: { w: 4, d: 1.7, parts: [[-1.6, 1.1, -.76, .76, 0, .3], [1.1, 1.75, -.4, .4, .3, .96], [-1.95, -1.75, -.78, .78, .1, .78], [1.75, 1.97, -.6, .6, .1, .75], [-1.5, -1.28, -.56, .56, 1.3, 1.5], [-1.2, -1.08, -.52, .52, 1.3, 1.42], [-.95, .1, -.42, .42, 1.42, 1.5], [0, .28, -.54, .54, 1.38, 1.48], [.2, .4, -.56, .56, 1.26, 1.4], [.38, .6, -.58, .58, 1.12, 1.27], ...both([[1.05, 1.95, .66, .8, .15, .86], [-1.95, -1.1, .66, .8, .15, .82], [.65, 1, .54, .78, .3, 1.1], [.4, .65, .46, .7, 1.04, 1.28], [-1.5, .4, .4, .58, 1.26, 1.47], [-.5, -.2, .52, .74, .3, 1.3], [-1.75, -1.3, .46, .72, .8, 1.3]])] },
   suv: { w: 4.6, d: 1.9, parts: [[-2.2, 2.2, -.9, .9, .34, 1.1], [-2.1, .4, -.74, .74, 1.62, 1.78], [-1.87, .43, -.56, .56, 1.1, 1.92], ...both([[1, 1.75, .6, .92, 0, .36], [-1.75, -1, .6, .92, 0, .36], [.45, .65, .66, .84, 1.1, 1.64], [-.4, -.26, .7, .84, 1.1, 1.64], [-1.3, -1.16, .7, .84, 1.1, 1.64], [-2.16, -2, .66, .84, 1.1, 1.64]])] },
-  barrier: { w: 2.9, d: .82, parts: [[-1.2, 1.15, -.4, .4, 0, .2], [-1.18, 1.1, -.2, .2, .2, .95]] }, bags: { w: 2.5, d: .9, parts: [[-1.2, 1.2, -.42, .42, 0, .48], [-1.15, 1.15, -.4, .4, .48, .97]] }, package: { w: 1, d: .42, parts: [[-.5, .5, -.21, .21, 0, .4]] } };
+  barrier: { w: 2.9, d: .82, parts: [[-1.2, 1.15, -.4, .4, 0, .2], [-1.18, 1.1, -.2, .2, .2, .95]] }, bags: { w: 2.5, d: .9, parts: [[-1.2, 1.2, -.42, .42, 0, .48], [-1.15, 1.15, -.4, .4, .48, .97]] }, package: { w: 1, d: .42, parts: [[-.5, .5, -.21, .21, 0, .4]] },
+  van: { w: 5.2, d: 1.96, parts: [[-2.58, .7, -.97, .97, .36, 2.44], [.7, 1.25, -.95, .95, .36, 1.35], [1.25, 2.55, -.92, .92, .36, 1.2], [.6, 1, -.9, .9, 1.95, 2.35], ...both([[1, 1.5, .8, .95, 1.35, 1.9], [1.35, 2.03, .62, .95, 0, .4], [-1.85, -1.15, .62, .95, 0, .4]])] },
+  dumpster: { w: 1.9, d: .95, parts: [[-.9, .9, -.45, .45, .08, 1.06]] }, cases: { w: 1.1, d: .66, parts: [[-.54, .54, -.32, .32, 0, 1]] },
+  ship: { w: 13.4, d: 12.2, parts: [[-4.3, 4, -1.7, 1.7, 1.1, 4.8], [-4.3, 2.4, -2.6, 2.6, 1.5, 3.9], [4, 5.7, -1, 1, 1.9, 3.4], [-5.9, -4.3, -1.9, 1.9, 3.5, 4.8], [-7.2, -5.6, -1.85, 1.85, 0, .6], [-5.6, -4.3, -1.85, 1.85, .4, 1.1], ...both([[1.2, 3, 3.6, 5.4, 2.45, 4.8], [-3, 2.5, 2.4, 3.8, 3.8, 4.4], [2.8, 3.7, 1.7, 2.7, 0, 1.6], [-1.8, -.9, 1.7, 2.7, 0, 1.6]])] } };
 // ---- what blocks the view on a level with no measured shapes (see here() in sight.js): boxes as { x, z: middle, w, d: size, a: turned by, y: [bottom, top, ...] }
 export function solids() {
+  if (BOARD.street) return streetSolids(BOARD, place, BULK);
   const b = BOARD, t = b.T, k = t.wall, L = t.ledge, out = [], box = (x0, x1, z0, z1, ...y) => out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0, y: y.length ? y : [0, 4.8] });
   // a broken doorway: the wall above it, and ragged sides that close in towards the top (see doorway() in city.js). at: the wall's face, side: it runs along z
   const door = ([a, b], top, at, side) => { const w = b - a, put = (p, q, lo, hi) => (side ? box(at, at + k, p, q, lo, hi) : box(p, q, at, at + k, lo, hi)); put(a, b, top + .07, 4.8);
@@ -127,4 +133,4 @@ export function solids() {
   return out;
 }
 // where a prop stands and which way it points, from the hexes it covers
-export function place(p) { const l = p.hexes.map(h => center(...h)), x = l.reduce((n, v) => n + v[0], 0) / l.length, z = l.reduce((n, v) => n + v[1], 0) / l.length, a = l[1] ? Math.atan2(-(l[1][1] - l[0][1]), l[1][0] - l[0][0]) : 0; return { x, z, a: a + (p.turn || 0) + (p.flip ? Math.PI : 0) }; }
+export function place(p) { if (p.type === 'ship') return { x: BOARD.T.ship[0], z: BOARD.T.ship[1], a: 0 }; const l = p.hexes.map(h => center(...h)), x = l.reduce((n, v) => n + v[0], 0) / l.length, z = l.reduce((n, v) => n + v[1], 0) / l.length, a = l[1] ? Math.atan2(-(l[1][1] - l[0][1]), l[1][0] - l[0][0]) : 0; return { x, z, a: a + (p.turn || 0) + (p.flip ? Math.PI : 0) }; }

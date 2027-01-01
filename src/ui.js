@@ -1,4 +1,4 @@
-import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL, TEAMS } from './data.js';
+import { url } from './assets.js'; import * as A from './audio.js'; import { TACTICAL, TEAMS, MINE } from './data.js';
 // every accent colour comes from these, so picking a team recolours the interface: yours first, the other side second
 const HUES = { azure: ['#35e6ee', '53,230,238', '16,84,92', '6,30,34'], vermillion: ['#ff5d47', '255,93,71', '104,34,26', '44,14,12'], xyrlox: ['#b97cff', '185,124,255', '62,34,98', '24,13,40'] };
 export const hue = t => HUES[t][0];
@@ -21,6 +21,8 @@ export const ICON = {
   grenadier: '<svg viewBox="696.500 696 48 48"><g fill="currentColor"><path d="M734.320 720.690l-7.550-12.970c-.45-.78-1.290-1.260-2.190-1.260h-14.910c-.48 0-.77.53-.51.93l2.520 3.930h.06v5.590c-4.380 2.210-7.390 6.740-7.390 11.980 0 7.410 6.010 13.420 13.420 13.420s13.420-6.010 13.420-13.420c0-5.240-3.010-9.770-7.390-11.980v-5.590h.84l6.570 10.820c.5.82.81 1.740.91 2.700l1.020 9.540c.04.34.53.34.57 0l1.140-11.230c.09-.85-.1-1.710-.53-2.450Z"/><path d="M718.930 704.910c-.03-.25-.06-.5-.06-.76 0-3.160 2.570-5.730 5.730-5.730s5.730 2.570 5.730 5.730c0 1.520-.6 2.900-1.570 3.930l.81 1.390c1.420-1.330 2.320-3.220 2.320-5.320 0-4.020-3.270-7.290-7.290-7.290s-7.290 3.270-7.290 7.290c0 .26.010.51.040.76h1.570Z"/></g></svg>',
   shock_trooper: S('<path fill="currentColor" d="M19 1 6 18h8l-3 13 15-19h-8.500Z"/>'),
   med: S('<path fill="currentColor" fill-rule="evenodd" d="M5 5h22l2 2v18l-2 2H5l-2-2V7Zm8.500 5v3.500H10v5h3.500V22h5v-3.500H22v-5h-3.500V10Z"/>'),
+  mine: S('<path fill="currentColor" fill-rule="evenodd" d="M16 6c8 0 14 4 14 9.500S24 26 16 26 2 21 2 15.500 8 6 16 6Zm0 3c-6 0-10.500 2.800-10.500 6S10 21 16 21s10.500-2.800 10.500-6S22 9 16 9Zm0 3c3.600 0 6 1.400 6 3s-2.400 3-6 3-6-1.400-6-3 2.400-3 6-3Z"/>'),
+  carrier: S('<path fill="currentColor" fill-rule="evenodd" d="M11 5h10l2 2v3h5l2 2v14l-2 2H4l-2-2V12l2-2h5V7Zm1.500 3v2h7V8ZM5 16v3h6v-2h3v2h4v-2h3v2h6v-3Z"/>'),
   lock: S('<path fill="currentColor" fill-rule="evenodd" d="M9 13V9.500a7 7 0 0 1 14 0V13h2v15H7V13Zm3 0h8V9.500a4 4 0 0 0-8 0Zm2.700 7.500V24h2.600v-3.500a2.300 2.300 0 1 0-2.600 0Z"/>'),
   star: S('<path fill="currentColor" d="m16 2.200 4.200 8.900 9.800 1.300-7.200 6.700 1.900 9.700L16 24.100l-8.700 4.700 1.900-9.700L2 12.400l9.800-1.300Z"/>'),
   check: S('<path fill="none" stroke="currentColor" stroke-width="4" d="m5 17 7 7L27 8"/>'),
@@ -39,9 +41,11 @@ export const settings = load('tactix2.v2.settings', { music: 50, sfx: 80, sens: 
 export const record = load('tactix2.v2.record', { played: 0, wins: 0, losses: 0, shots: 0, hits: 0, kills: 0, lost: 0, streak: 0, topStreak: 0 });
 export const progress = load('tactix2.v2.campaign', {}); // best stars for each campaign level completed
 export const unlocked = t => !!TEAMS[t].playable && (!TEAMS[t].unlock || progress[TEAMS[t].unlock] > 0);
+// mines come with a campaign level too, for the teams that have hands drawn holding one
+export const hasMines = t => progress[MINE.unlock] > 0 && MINE.art.includes(t);
 const told = load('tactix2.v2.unlocks', {}); // teams whose unlocking has been announced
 // the next newly unlocked team to announce, if any
-export const freshTeam = () => Object.keys(TEAMS).find(t => TEAMS[t].unlock && unlocked(t) && !told[t]); export const announced = t => { told[t] = true; save('tactix2.v2.unlocks', told); };
+export const freshTeam = () => Object.keys(TEAMS).find(t => TEAMS[t].unlock && unlocked(t) && !told[t]); export const freshMine = () => progress[MINE.unlock] > 0 && !told.mine; export const announced = t => { told[t] = true; save('tactix2.v2.unlocks', told); };
 export const store = () => { save('tactix2.v2.campaign', progress); save('tactix2.v2.settings', settings); save('tactix2.v2.record', record); };
 export const applyAudio = () => { A.volume('music', settings.music / 100); A.volume('sfx', settings.sfx / 100); };
 export function settingsBody(onChange = () => {}) {
@@ -50,7 +54,7 @@ export function settingsBody(onChange = () => {}) {
   const seg = (l, k, opts) => { const box = h('div', { class: 'seg', role: 'group', 'aria-label': l }); opts.forEach(([v, t]) => box.append(h('button', { type: 'button', 'aria-pressed': String(settings[k] === v), onclick: e => { [...box.children].forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); A.play('select'); ch(k, v); } }, t))); return h('div', { class: 'set' }, h('span', {}, l), box); };
   return [range('MUSIC', 'music'), range('EFFECTS', 'sfx'), range('LOOK SENSITIVITY', 'sens'), seg('INVERT LOOK', 'invert', [[false, 'OFF'], [true, 'ON']]), seg('GRAPHICS', 'quality', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']]), seg('CAMERA SHAKE', 'motion', [[true, 'ON'], [false, 'OFF']]), seg('TUTORIAL', 'tutorial', [[true, 'ON'], [false, 'OFF']])];
 }
-const KEYS = `<dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a space / fire</dd><dt>W A S D</dt><dd>Move one space</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>R</dt><dd>Aim at the next clear shot</dd><dt>M</dt><dd>Use a med pack</dd>${TACTICAL ? '<dt>Tab</dt><dd>Tactical view</dd>' : ''}<dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>End this soldier's turn</dd><dt>Esc</dt><dd>Open or close the menu</dd></dl>`;
+const KEYS = `<dl><dt>Mouse</dt><dd>Look and aim</dd><dt>Click</dt><dd>Move to a space / fire</dd><dt>W A S D</dt><dd>Move one space</dd><dt>Right-click</dt><dd>Hold to zoom</dd><dt>R</dt><dd>Aim at the next clear shot</dd><dt>H</dt><dd>Use a med pack</dd><dt>M</dt><dd>Take out a mine, or put it away</dd>${TACTICAL ? '<dt>Tab</dt><dd>Tactical view</dd>' : ''}<dt>Space</dt><dd>Confirm</dd><dt>Enter</dt><dd>End this soldier's turn</dd><dt>Esc</dt><dd>Open or close the menu</dd></dl>`;
 // the menu during a match: settings on the left, controls on the right
 export const menuBody = onChange => h('div', { class: 'menu2' }, h('section', {}, h('h3', {}, 'SETTINGS'), ...settingsBody(onChange)), h('section', { class: 'rules keys', html: '<h3>CONTROLS</h3>' + KEYS }));
 export const rulesBody = () => h('div', { class: 'rules', html: `<div>
@@ -60,5 +64,6 @@ export const rulesBody = () => h('div', { class: 'rules', html: `<div>
 </div><div>
 <section><h3>MED PACK</h3><p>Restores 5 HP to the soldier whose turn it is. Using one is free: they can still move and attack.</p></section>
 <section><h3>BARRELS</h3><p>Shoot them and they explode. <b>Everyone on a hex next to them takes 6 damage, your own soldiers too,</b> and any barrels there go up as well. They're marked orange on the minimap.</p></section>
-<section><h3>WIN</h3><p>Eliminate the enemy squad.</p></section>
+<section><h3>MINES</h3><p>Press M, then click an empty space up to 3 away to throw one. It's free, like a med pack. <b>Stepping on a mine does 3 damage, with 2 to anyone next to it and 1 to anyone two spaces away,</b> either side. Your soldiers won't walk over a mine they've seen. Explosions set mines off.</p></section>
+<section><h3>WIN</h3><p>Eliminate the enemy squad. In the Campaign's second level, the crate carrier must also reach the airship alive.</p></section>
 </div>` });

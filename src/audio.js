@@ -2,7 +2,7 @@
 // assets/Tactix_Theme.mp3 (menus), Tactix_Battle.mp3 (matches), Tactix_Win.mp3 and Tactix_Loss.mp3 (results). Ricochet and death come from Tactix v1. Wind, impacts and the other small cues are synthesised here.
 import { bytes, stream } from './assets.js';
 // at = seconds of near-silence to skip at the start of the file, so the sound lands on the click or muzzle flash
-const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 }, grenade_launcher: { g: .8, at: .035 }, electricity: { g: .85, at: .03 } };
+const FILES = { select: { g: .5, at: .075, ui: 1 }, click: { g: .85, at: .09, ui: 1 }, sniper: { g: .62, at: .055 }, assault_rifle: { g: .85, at: .01 }, pistol: { g: .55, at: .08 }, grenade_launcher: { g: .8, at: .035 }, electricity: { g: .85, at: .03 }, mine: { g: .95, at: .02 } };
 // Danny's running loop: when each footfall lands, in seconds. The soldiers' feet change on these.
 const RUN = { g: .95, steps: [.1, .4, .66, .96, 1.22, 1.52, 1.82, 2.12, 2.42, 2.74, 3.04, 3.36, 3.68, 4, 4.28, 4.56, 4.74], loop: 5.04, lead: .05 }; let runner = null;
 // when each round in assault_rifle.mp3 goes off, in seconds; the muzzle flashes follow it
@@ -46,6 +46,7 @@ export function play(k, { g = 1, pan = 0 } = {}) {
   if (k === 'death') { sample('death', .3 * g, .82, pan); hiss(t + .35, .3, 500, 60, .5 * g, 'lowpass', 1, pan); }
   if (k === 'hover') tone(t, .03, 1500, 1300, .02, 'square');
   if (k === 'deny') { tone(t, .1, 190, 150, .1, 'square'); tone(t + .1, .13, 150, 120, .1, 'square'); }
+  if (k === 'throw') hiss(t, .22, 900, 3200, .16 * g, 'bandpass', 1.2, pan); if (k === 'arm') { tone(t, .05, 900, 700, .1 * g, 'square', pan); tone(t + .12, .09, 1500, 1500, .07 * g, 'sine', pan); tone(t + .24, .16, 2000, 2000, .07 * g, 'sine', pan); } // a mine leaving the hand, and arming itself
   if (k === 'tick') tone(t, .025, 1900 * r, 1500, .045, 'square'); if (k === 'switch') { hiss(t, .1, 500, 5000, .09, 'bandpass', 1.4); tone(t + .06, .04, 1200, 1400, .04, 'square'); }
   if (k === 'heal') [523, 659, 880].forEach((f, i) => tone(t + i * .08, .3, f, f, .09, 'triangle')); if (k === 'alarm') [0, .22].forEach(d => tone(t + d, .18, 430, 330, .09, 'sawtooth')); if (k === 'phase') { tone(t, .5, 110, 55, .35, 'triangle'); hiss(t, .5, 300, 3000, .06, 'bandpass', 1); }
 }
@@ -63,4 +64,7 @@ export function run() {
     phase(sec) { const N = RUN.steps.length, L = RUN.loop - RUN.steps[0]; let q = sec + at - RUN.steps[0], base = 0; while (q >= L) { q -= L; base += N; } let i = -1; while (i + 1 < N && RUN.steps[i + 1] - RUN.steps[0] <= q) i++; const a = i < 0 ? -.3 : RUN.steps[i] - RUN.steps[0], b = i + 1 < N ? RUN.steps[i + 1] - RUN.steps[0] : L; return [base + i + 1, (q - a) / (b - a)]; },
     stop() { log.on = false; if (!s) return; const t = ctx.currentTime; n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(0, t, .05); s.stop(t + .3); if (runner === s) runner = null; s = null; } };
 }
+// The airship's engines (Danny's airship_idling.mp3, made into a loop). set(volume, pan, speed) follows it; the file is quiet, so it's lifted here.
+export function engine() { if (!ctx || !buf.airship) return { set() {}, stop() {} }; const s = ctx.createBufferSource(), n = ctx.createGain(), p = ctx.createStereoPanner?.(); s.buffer = buf.airship; s.loop = true; s.loopStart = .05; s.loopEnd = buf.airship.duration - .05; n.gain.value = 0; s.connect(n); if (p) { n.connect(p); p.connect(sfx); } else n.connect(sfx); s.start(0, .05); const log = window.__hum = { g: 0 }; let on = true;
+  return { set(g, pan = 0, rate = 1) { log.g = g; if (!on) return; const t = ctx.currentTime; n.gain.setTargetAtTime(g * 7, t, .08); p?.pan.setTargetAtTime(pan, t, .08); s.playbackRate.setTargetAtTime(rate, t, .2); }, stop() { if (!on) return; on = false; const t = ctx.currentTime; n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(0, t, .25); s.stop(t + 1.5); } }; }
 export function ambience(on) { if (!ctx) return; if (!on) { wind?.stop(); wind = null; return; } if (wind) return; wind = ctx.createBufferSource(); wind.buffer = noise; wind.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = .09; lg.gain.value = 130; l.connect(lg); lg.connect(f.frequency); l.start(); const e = out(.11); wind.connect(f); f.connect(e); wind.start(); }
