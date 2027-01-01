@@ -1,7 +1,7 @@
 // Enemy decisions for one soldier's turn: where to go, whether to shoot or heal, and where to end up afterwards.
 // Uses only information and moves the player also has.
 import { UNITS, MED_PACK, MINE } from './data.js'; import { BOARD, COLS, ROWS, raised } from './level.js';
-import { alive, ready, fighters, escort, mineAt, mineSpots, harm, lineOfSight, at, idx, reachable, neighbors, steps, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets, gone } from './rules.js';
+import { alive, ready, fighters, escort, mineAt, mineSpots, harm, lineOfSight, at, idx, reachable, neighbors, steps, unitAt, shot, targets, stepsLeft, other, canHeal, canAct, splashed, toughen, stuns, distance, chain, blastOn, barrelTargets, volatile, gone } from './rules.js';
 
 const gain = (t, dmg) => Math.min(dmg, t.hp) / 1.5 + (dmg >= t.hp ? 2.5 + UNITS[t.type].cost * .5 : 0);
 // a stun is worth about what the target would have done with the turn it loses
@@ -18,8 +18,8 @@ const worth = (s, u, t, c, r) => {
   let v = gain(t, q.dmg) + daze(u, t, q); if (!UNITS[u.type].splash) return q.hit / 100 * v;
   const hurt = splashed(s, u, t, c, r).map(x => [x, toughen(UNITS[u.type].splash, x.tough)]), own = hurt.filter(([x]) => x.side === u.side), b = boom(s, u, t, c, r); for (const [x, n] of hurt) if (x.side !== u.side) v += gain(x, n);
   if (own.length) { if (b < 0 || (q.dmg < t.hp && own.some(([x, n]) => n >= x.hp))) return 0; return q.hit / 100 * v * LAST_RESORT / own.length; } return q.hit / 100 * (v + b); };
-// barrels worth a look: only those with someone from the other side next to them, or next to a barrel they'd set off
-const fuses = (s, u) => s.barrels.filter(b => b.hp > 0 && chain(s, u, b).some(k => k.hurt.some(x => x.side !== u.side)));
+// barrels and mines worth a look: only those with someone from the other side next to them, or next to a barrel they'd set off
+const fuses = (s, u) => volatile(s, u.side).filter(b => b.hp > 0 && chain(s, u, b).some(k => k.hurt.some(x => x.side !== u.side)));
 const bestShot = (s, u, c, r) => Math.max(0, ...ready(s, other(u.side)).map(t => worth(s, u, t, c, r)), ...fuses(s, u).map(b => worth(s, u, b, c, r)));
 // expected damage the other side could deal to u on this tile without moving
 const exposure = (s, u, c, r) => ready(s, other(u.side)).reduce((n, f) => { const q = shot(s, f, { ...u, col: c, row: r }); return n + (q.sight ? q.hit / 100 * Math.min(q.dmg, u.hp) / 1.5 * (f.stunned ? .4 : 1) : 0); }, 0) / Math.sqrt(ready(s, other(u.side)).length || 1) + powder(s, u, c, r);

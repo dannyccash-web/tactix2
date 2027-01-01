@@ -16,8 +16,8 @@ function here() { const id = BOARD.id; if (built[id]) return built[id]; const bi
   return built[id] = { tall, spans, props, cover: new Map(), near: new Map(), memo: new Map() }; }
 const masks = new Map(); for (const [k, f] of Object.entries(MASKS)) for (const [n, s] of Object.entries(f)) { const b = raw(s), m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = b[i >> 3] >> (7 - (i & 7)) & 1; masks.set(k + n, m); }
 // barrel stacks are measured as plain blocks, a little narrower than they really are
-const stack = top => { const m = new Uint8Array(W * H); for (let j = 0; j < J0; j++) for (let i = 0; i < W; i++) if (high(j) < top && Math.abs(lat(i)) < .55) m[j * W + i] = 1; return m; }, LOW = stack(.94), HIGH = stack(1.86);
-const maskOf = (u, frame) => u.barrel ? (u.tall ? HIGH : LOW) : masks.get(`${ART[u.team] || 'azure'}_${u.type}${frame}`);
+const stack = (top, half = .55) => { const m = new Uint8Array(W * H); for (let j = 0; j < J0; j++) for (let i = 0; i < W; i++) if (high(j) < top && Math.abs(lat(i)) < half) m[j * W + i] = 1; return m; }, LOW = stack(.94), HIGH = stack(1.86), FLAT = stack(.18, .24); // FLAT: a mine, as high as it looks from above
+const maskOf = (u, frame) => u.barrel ? (u.mine ? FLAT : u.tall ? HIGH : LOW) : masks.get(`${ART[u.team] || 'azure'}_${u.type}${frame}`);
 
 const NONE = [];
 export const columnAt = (x, z, gone = 0) => { const { props, spans } = here(); for (const p of props) if (!(p.bar & gone) && x >= p.x && x < p.x1 && z >= p.z && z < p.z1) { const l = spans[p.d[((z - p.z) / CELL | 0) * p.w + ((x - p.x) / CELL | 0)]]; if (l.length) return l; } return NONE; };
@@ -50,7 +50,7 @@ const covers = (b, o, y, L, E) => { const w = Math.atan2(o, L) - b.a, cs = Math.
 export const gone = s => { let n = 0; if (s.barrels) for (const b of s.barrels) if (b.hp <= 0) n |= 1 << b.i; return n; };
 // Walk the parts of t that someone at (c, r) can see. each(across, height) returns true to stop.
 function scan(s, u, t, c, r, each) {
-  const [ax, az] = center(c, r), [bx, bz] = center(t.col, t.row), L = Math.hypot(bx - ax, bz - az), hid = hiddenBy(c, r, t.col, t.row, gone(s) | (t.barrel ? 1 << t.i : 0)), m = maskOf(t, frameOf(s, t, ax, az)), bl = between(s, u, t, c, r), E = EYE + lift(c, r), B = lift(t.col, t.row); let open = 0, by = null;
+  const [ax, az] = center(c, r), [bx, bz] = center(t.col, t.row), L = Math.hypot(bx - ax, bz - az), hid = hiddenBy(c, r, t.col, t.row, gone(s) | (t.barrel && !t.mine ? 1 << t.i : 0)), m = maskOf(t, frameOf(s, t, ax, az)), bl = between(s, u, t, c, r), E = EYE + lift(c, r), B = lift(t.col, t.row); let open = 0, by = null;
   for (let k = 0; k < W; k++) { const i = W / 2 + (k & 1 ? -(k + 1) / 2 : k / 2); if (i < 0 || i >= W) continue; for (let j = 0; j < J0; j++) { if (!m[j * W + i] || hid?.[j * W + i]) continue; const y = high(j); open++; const b = bl.find(b => covers(b, lat(i), B + y, L, E)); if (b) { by ||= b.unit; continue; } if (each(lat(i), y)) return { open, by }; } }
   return { open, by };
 }

@@ -64,6 +64,6 @@ export const rulesBody = () => h('div', { class: 'rules', html: `<div>
 </div><div>
 <section><h3>MED PACK</h3><p>Restores 5 HP to the soldier whose turn it is. Using one is free: they can still move and attack.</p></section>
 <section><h3>BARRELS</h3><p>Shoot them and they explode. <b>Everyone on a hex next to them takes 6 damage, your own soldiers too,</b> and any barrels there go up as well. They're marked orange on the minimap.</p></section>
-<section><h3>MINES</h3><p>Press M, then click an empty space up to 3 away to throw one. It's free, like a med pack. <b>Stepping on a mine does 3 damage, with 2 to anyone next to it and 1 to anyone two spaces away,</b> either side. Your soldiers won't walk over a mine they've seen. Explosions set mines off.</p></section>
+<section><h3>MINES</h3><p>Press M, then click an empty space up to 3 away to throw one. It's free, like a med pack. <b>Stepping on a mine does 3 damage, with 2 to anyone next to it and 1 to anyone two spaces away,</b> either side. Your soldiers won't walk over a mine they've seen. Shoot a mine, yours or theirs, to set it off from a distance. Explosions set mines off too.</p></section>
 <section><h3>WIN</h3><p>Eliminate the enemy squad. In the Campaign's second level, the crate carrier must also reach the airship alive.</p></section>
 </div>` });

@@ -143,7 +143,7 @@ export function notice(s) { for (const m of s.mines) for (const side of ['player
 export const mineSpots = (s, u) => { const out = []; if (u !== s.active || s.over || u.type === 'carrier' || !s.packs[u.side]) return out; const g = BOARD.escort?.goal;
   for (let c = u.col - MINE.range; c <= u.col + MINE.range; c++) for (let r = u.row - MINE.range - 1; r <= u.row + MINE.range + 1; r++) { const d = inBoard(c, r) ? distance(u.col, u.row, c, r) : 0; if (!d || d > MINE.range || !passable(c, r, s) || unitAt(s, c, r) || mineAt(s, c, r) || (g && g[0] === c && g[1] === r)) continue; if (lineOfSight(u.col, u.row, c, r, s)) out.push([c, r]); } return out; };
 export const canMine = (s, u) => u === s.active && !s.over && u.type !== 'carrier' && s.packs[u.side] > 0;
-export function throwMine(s, u, c, r) { if (!mineSpots(s, u).some(p => p[0] === c && p[1] === r)) return null; const m = { id: `mine-${++s.laid}`, mine: true, side: u.side, team: u.team, col: c, row: r, hp: 1, known: { [u.side]: true } }; s.mines.push(m); s.packs[u.side]--; notice(s); return m; }
+export function throwMine(s, u, c, r) { if (!mineSpots(s, u).some(p => p[0] === c && p[1] === r)) return null; const m = { id: `mine-${++s.laid}`, mine: true, barrel: true, name: 'MINE', side: u.side, team: u.team, col: c, row: r, evade: 0, tough: 0, hp: 1, maxHp: 1, known: { [u.side]: true } }; s.mines.push(m); s.packs[u.side]--; notice(s); return m; }
 
 // see: not fully behind an obstacle. by: the soldier covering what would show. sight: enough of them is in plain view, so they can be shot.
 // It has to work both ways: nobody is shot by someone they couldn't see from where they stand.
@@ -152,8 +152,9 @@ export function shot(s, u, t, c = u.col, r = u.row) {
   return { d, see: see && back, by: back ? by : null, sight: clear && back, hit: hitChance(u.type, d, t.evade), dmg: t.barrel ? 0 : damageAt(u.type, d, t.tough) };
 }
 export const targets = (s, u, c = u.col, r = u.row) => ready(s, other(u.side)).filter(t => shot(s, u, t, c, r).sight);
-// barrels in plain view, which can be shot like a soldier
-export const barrelTargets = (s, u, c = u.col, r = u.row) => s.barrels.filter(b => b.hp > 0 && shot(s, u, b, c, r).sight);
+// barrels and mines in plain view, which can be shot like a soldier. Either side's mines, as long as the shooter's side knows they're there.
+export const volatile = (s, side) => [...s.barrels, ...s.mines.filter(m => m.known[side])];
+export const barrelTargets = (s, u, c = u.col, r = u.row) => volatile(s, u.side).filter(b => b.hp > 0 && shot(s, u, b, c, r).sight);
 export const canAct = (s, u) => u === s.active && !s.acted && !s.over;
 
 // whether a hit from this far away also stuns
@@ -168,7 +169,7 @@ function spread(s, seeds) { const out = [...seeds], seen = new Set(out); for (le
 // Set them off. Returns each blast with the damage it did.
 function setOff(s, seeds, by) { const out = spread(s, seeds).map(({ barrel, hurt }) => { const hits = hurt.filter(x => x.hp > 0).map(x => [x, Math.min(x.hp, harm(s, barrel, x))]); barrel.hp = 0; return { barrel, hurt: hits.map(([unit, dealt]) => { unit.hp -= dealt; unit.waiting = false; return { unit, dealt, killed: unit.hp <= 0 }; }) }; }); s.mines = s.mines.filter(m => m.hp > 0);
   for (const { hurt } of out) for (const x of hurt) { if (x.unit.side === 'enemy') { if (by === 'player') s.tally.damage += x.dealt; if (x.killed) s.tally.kills++; } else if (x.killed) s.tally.lost++; } s.quiet = 0; settle(s, by); return out; }
-// Barrels and mines a hit sets off: barrels that were shot, or any of either next to a soldier hit by a grenade.
+// Barrels and mines a hit sets off: the ones that were shot, or any of either next to a soldier hit by a grenade.
 const lit = (s, u, t) => (t.barrel ? [t] : UNITS[u.type].splash ? [...s.barrels, ...s.mines].filter(b => b.hp > 0 && distance(b.col, b.row, t.col, t.row) === 1) : []);
 // What a hit on t would set off, in order: each barrel stack and who its blast catches, of either side. One blast sets off the next.
 export function chain(s, u, t) {
@@ -176,7 +177,7 @@ export function chain(s, u, t) {
 }
 export function attack(s, u, t) {
   const q = shot(s, u, t);
-  if (!canAct(s, u) || t.hp <= 0 || t.side === u.side || !q.sight) return null;
+  if (!canAct(s, u) || t.hp <= 0 || (!t.barrel && t.side === u.side) || (t.mine && !t.known[u.side]) || !q.sight) return null;
   const roll = 1 + Math.floor(s.rng() * 100), hit = roll <= q.hit;
   s.acted = true; s.quiet = 0; t.waiting = false;
   const fuse = hit ? lit(s, u, t) : [], dealt = hit ? Math.min(t.hp, q.dmg) : 0;
